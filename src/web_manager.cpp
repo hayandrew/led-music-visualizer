@@ -1,0 +1,999 @@
+#include "web_manager.h"
+#include "project_config.h"
+#include "led_manager.h"
+#include "audio_processor.h"
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoJson.h>
+#include <FastLED.h>
+
+namespace WebManager {
+
+struct LightState {
+    bool on = true;
+    uint8_t bri = 255;
+    float x = 0.458f;
+    float y = 0.410f;
+    uint8_t r = 255;
+    uint8_t g = 255;
+    uint8_t b = 255;
+};
+
+static LightState lightState;
+static WebServer server(80);
+static bool newCommandReceived = false;
+
+// Color space conversion helper functions
+static void convertXyToRgb(float x, float y, uint8_t bri, uint8_t& r_out, uint8_t& g_out, uint8_t& b_out) {
+    if (bri < 5) bri = 5;
+    
+    // CIE xyY to XYZ
+    float Y = (float)bri / 255.0f;
+    float X = 0.0f;
+    float Z = 0.0f;
+    
+    if (y > 0.0f) {
+        X = (Y / y) * x;
+        Z = (Y / y) * (1.0f - x - y);
+    }
+    
+    // sRGB D65 conversion matrix
+    float r = X * 3.2406f - Y * 1.5372f - Z * 0.4986f;
+    float g = -X * 0.9689f + Y * 1.8758f + Z * 0.0415f;
+    float b = X * 0.0557f - Y * 0.2040f + Z * 1.0570f;
+    
+    // Clip values to 0.0 - 1.0 range
+    if (r < 0.0f) r = 0.0f; else if (r > 1.0f) r = 1.0f;
+    if (g < 0.0f) g = 0.0f; else if (g > 1.0f) g = 1.0f;
+    if (b < 0.0f) b = 0.0f; else if (b > 1.0f) b = 1.0f;
+    
+    // Gamma correction
+    r = (r <= 0.0031308f) ? 12.92f * r : 1.055f * pow(r, 1.0f / 2.4f) - 0.055f;
+    g = (g <= 0.0031308f) ? 12.92f * g : 1.055f * pow(g, 1.0f / 2.4f) - 0.055f;
+    b = (b <= 0.0031308f) ? 12.92f * b : 1.055f * pow(b, 1.0f / 2.4f) - 0.055f;
+    
+    r_out = (uint8_t)(r * 255.0f);
+    g_out = (uint8_t)(g * 255.0f);
+    b_out = (uint8_t)(b * 255.0f);
+}
+
+static CRGB convertCtToRgb(uint16_t mireds) {
+    float factor = (float)(mireds - 153) / (500 - 153);
+    if (factor < 0.0f) factor = 0.0f;
+    if (factor > 1.0f) factor = 1.0f;
+    
+    uint8_t r = 255;
+    uint8_t g = 255 - (uint8_t)(factor * 75);
+    uint8_t b = 255 - (uint8_t)(factor * 150);
+    return CRGB(r, g, b);
+}
+
+// Embedded Web UI HTML/CSS/JS Assets
+const char INDEX_HTML[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>Aurora | LED Control Center</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --bg-gradient: linear-gradient(135deg, #090d16 0%, #030712 100%);
+            --accent-primary: #8b5cf6;
+            --accent-primary-rgb: 139, 92, 246;
+            --accent-secondary: #06b6d4;
+            --accent-secondary-rgb: 6, 182, 212;
+            --accent-pink: #ec4899;
+            --accent-pink-rgb: 236, 72, 153;
+            --card-bg: rgba(22, 28, 45, 0.45);
+            --card-border: rgba(255, 255, 255, 0.06);
+            --card-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+            --text-main: #f8fafc;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            padding: 24px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card:hover {
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 50px 0 rgba(0, 0, 0, 0.6);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 20px;
+        }
+
+        .brand h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin: 0;
+            background: linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand p {
+            margin: 4px 0 0 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 8px 14px;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.disconnected {
+            background: #ef4444;
+            box-shadow: 0 0 10px #ef4444;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 14px currentColor; }
+            100% { transform: scale(0.95); opacity: 0.5; }
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            body {
+                padding: 10px;
+            }
+        }
+
+        .volume-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 140px;
+        }
+
+        .volume-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .volume-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .volume-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-main);
+            background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .visualizer-container {
+            width: 100%;
+            height: 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 50px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 15px;
+            position: relative;
+        }
+
+        .visualizer-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 50%, var(--accent-pink) 100%);
+            border-radius: 50px;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.5);
+            transition: width 0.1s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .controls-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .control-value {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .segmented-control {
+            display: flex;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 4px;
+            width: 100%;
+        }
+
+        .segment-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .segment-btn:hover {
+            color: var(--text-main);
+        }
+
+        .segment-btn.active {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .segment-btn.active[data-source="Sound"] {
+            border-color: rgba(var(--accent-secondary-rgb), 0.3);
+            box-shadow: 0 0 15px rgba(var(--accent-secondary-rgb), 0.15);
+            color: var(--accent-secondary);
+        }
+
+        .segment-btn.active[data-source="WiFi"] {
+            border-color: rgba(var(--accent-primary-rgb), 0.3);
+            box-shadow: 0 0 15px rgba(var(--accent-primary-rgb), 0.15);
+            color: var(--accent-primary);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 50px;
+            background: rgba(0, 0, 0, 0.3);
+            outline: none;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 15px currentColor;
+        }
+
+        #brightness {
+            --accent: var(--accent-secondary);
+        }
+        #brightness::-webkit-slider-thumb {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 10px var(--accent-secondary);
+        }
+
+        #gain {
+            --accent: var(--accent-pink);
+        }
+        #gain::-webkit-slider-thumb {
+            background: var(--accent-pink);
+            box-shadow: 0 0 10px var(--accent-pink);
+        }
+
+        .switch-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .switch-title {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 28px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 34px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-primary);
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.35);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        .modes-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0 0 15px 0;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .modes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+        }
+
+        .mode-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 14px;
+            padding: 18px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-card:hover {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .mode-card.active {
+            background: rgba(139, 92, 246, 0.08);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+        }
+
+        .mode-card.active::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
+        }
+
+        .mode-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            transition: all 0.2s ease;
+        }
+
+        .mode-card.active .mode-icon {
+            background: var(--accent-primary);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.4);
+        }
+
+        .mode-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text-main);
+        }
+
+        .mode-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.2;
+        }
+
+        footer {
+            text-align: center;
+            padding: 10px 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="card">
+            <div class="brand">
+                <h1>
+                    <svg style="width:28px;height:28px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                    AURORA
+                </h1>
+                <p>Wireless LED Matrix Controller</p>
+            </div>
+            <div class="status-badge">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">Connected</span>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <div class="card volume-card">
+                <div class="volume-header">
+                    <span class="volume-title">Input Level</span>
+                    <span id="db-label" class="volume-value">0</span>
+                </div>
+                <div class="visualizer-container">
+                    <div class="visualizer-bar" id="volume-bar"></div>
+                </div>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; justify-content:center; gap: 8px;">
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Source:</span><span id="info-source" style="font-weight:600;">Sound</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">Rainbow</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">0%</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.0x</span></div>
+            </div>
+        </div>
+
+        <div class="card controls-section">
+            <div class="control-row">
+                <div class="control-label">Input Source</div>
+                <div class="segmented-control">
+                    <button class="segment-btn active" data-source="Sound" onclick="setSource('Sound')">Sound Reactive</button>
+                    <button class="segment-btn" data-source="WiFi" onclick="setSource('WiFi')">Wi-Fi (diyHue)</button>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="control-row">
+                    <div class="control-label">
+                        Brightness
+                        <span id="brightness-val" class="control-value">40%</span>
+                    </div>
+                    <input type="range" id="brightness" min="0" max="255" value="102" oninput="updateBrightness(this.value)">
+                </div>
+
+                <div class="control-row" id="gain-container">
+                    <div class="control-label">
+                        Microphone Gain
+                        <span id="gain-val" class="control-value">1.0x</span>
+                    </div>
+                    <input type="range" id="gain" min="2" max="50" value="10" oninput="updateGain(this.value / 10)">
+                </div>
+            </div>
+
+            <div class="switch-container" id="autocycle-container">
+                <span class="switch-title">Auto-Cycle Modes (5s interval)</span>
+                <label class="switch">
+                    <input type="checkbox" id="auto-cycle" onchange="toggleAutoCycle(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="card" id="modes-panel">
+            <h2 class="modes-title">Visualization Modes</h2>
+            <div class="modes-grid" id="modes-container">
+                <!-- Modes dynamically injected -->
+            </div>
+        </div>
+
+        <footer>
+            AURORA LED Matrix Visualizer &copy; 2026. Wireless API Panel.
+        </footer>
+    </div>
+
+    <script>
+        const API_STATUS = '/api/status';
+        const API_SETTINGS = '/api/settings';
+
+        let modesList = [];
+        let activeMode = 0;
+        let maxObservedVolume = 100;
+        let volumeDecayRate = 0.995;
+
+        function scaleVolume(raw) {
+            if (raw > maxObservedVolume) {
+                maxObservedVolume = raw;
+            } else {
+                maxObservedVolume = Math.max(100, maxObservedVolume * volumeDecayRate);
+            }
+            let percent = (raw / maxObservedVolume) * 100;
+            return Math.min(100, Math.max(0, percent));
+        }
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch(API_STATUS);
+                if (!res.ok) throw new Error('API Error');
+                const data = await res.json();
+                
+                document.getElementById('status-dot').className = 'status-dot';
+                document.getElementById('status-text').innerText = 'Connected';
+                
+                updateUI(data);
+            } catch (err) {
+                document.getElementById('status-dot').className = 'status-dot disconnected';
+                document.getElementById('status-text').innerText = 'Reconnecting...';
+            }
+        }
+
+        function updateUI(data) {
+            const src = data.source;
+            document.querySelectorAll('.segment-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-source') === src);
+            });
+
+            const isSound = (src === 'Sound');
+            document.getElementById('gain-container').style.opacity = isSound ? '1' : '0.4';
+            document.getElementById('gain').disabled = !isSound;
+            document.getElementById('autocycle-container').style.opacity = isSound ? '1' : '0.4';
+            document.getElementById('auto-cycle').disabled = !isSound;
+            document.getElementById('modes-panel').style.opacity = isSound ? '1' : '0.4';
+
+            document.getElementById('info-source').innerText = src === 'Sound' ? 'Sound Reactive' : 'Wi-Fi (diyHue)';
+            document.getElementById('info-mode').innerText = data.modeName;
+            
+            const bPct = Math.round((data.brightness * 100) / 255);
+            document.getElementById('info-brightness').innerText = `${bPct}%`;
+            document.getElementById('brightness-val').innerText = `${bPct}%`;
+            document.getElementById('brightness').value = data.brightness;
+
+            document.getElementById('info-gain').innerText = `${data.gain.toFixed(1)}x`;
+            document.getElementById('gain-val').innerText = `${data.gain.toFixed(1)}x`;
+            document.getElementById('gain').value = Math.round(data.gain * 10);
+
+            document.getElementById('auto-cycle').checked = data.autoCycle;
+
+            const scaledVol = scaleVolume(data.volume);
+            document.getElementById('volume-bar').style.width = `${scaledVol}%`;
+            document.getElementById('db-label').innerText = Math.round(data.volume);
+
+            if (modesList.length === 0 && data.modes) {
+                modesList = data.modes;
+                buildModeCards(data.modes);
+            }
+
+            activeMode = data.mode;
+            document.querySelectorAll('.mode-card').forEach((card, idx) => {
+                card.classList.toggle('active', idx === activeMode);
+            });
+        }
+
+        const MODE_ICONS = [
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0m-14 0a6 6 0 0 1 12 0m-10 0a4 4 0 0 1 8 0m-6 0a2 2 0 0 1 4 0"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c-4 4-6 6.5-6 10a6 6 0 0 0 12 0c0-3.5-2-6-6-10z"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v10m8-10v6M12 3v14m-8-6v4m16-4v2"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.2-6.8l-1.4 1.4M6.6 17.4l-1.4 1.4m13.6 0l-1.4-1.4M6.6 6.6L5.2 8"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18M3 14h18M3 10h18M3 6h18"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+        ];
+
+        const MODE_DESCS = [
+            'Flowing rainbow color wave traveling across the matrix.',
+            'Expanding concentric circular rings reacting to audio peak amplitude.',
+            'Slow moving, organic heat bubbles drifting upwards.',
+            'Matrix-inspired vertical code rain with audio-modulated speeds.',
+            'Random, physics-simulated particle explosion triggered by sound peaks.',
+            '7-band vertical equalizer reacting to real-time frequency spectrum.',
+            'Pulsing concentric tunnels reacting to bass frequency ranges.',
+            'Classic 8-bit platformer character running along sound responsive terrain.'
+        ];
+
+        function buildModeCards(modes) {
+            const container = document.getElementById('modes-container');
+            container.innerHTML = '';
+            
+            modes.forEach((mode, idx) => {
+                const card = document.createElement('div');
+                card.className = `mode-card ${idx === activeMode ? 'active' : ''}`;
+                card.onclick = () => setMode(idx);
+                
+                const icon = MODE_ICONS[idx] || MODE_ICONS[0];
+                const desc = MODE_DESCS[idx] || 'Dynamic visual effects.';
+                
+                card.innerHTML = `
+                    <div class="mode-icon">${icon}</div>
+                    <div>
+                        <div class="mode-name">${mode}</div>
+                        <div class="mode-desc">${desc}</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function postSettings(settings) {
+            try {
+                await fetch(API_SETTINGS, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+                fetchStatus();
+            } catch (err) {
+                console.error('Failed to post settings:', err);
+            }
+        }
+
+        function setSource(source) {
+            postSettings({ source });
+        }
+
+        // Debounce sliders to prevent overloading ESP32 WebServer
+        let brightnessTimeout = null;
+        function updateBrightness(value) {
+            const pct = Math.round((value * 100) / 255);
+            document.getElementById('brightness-val').innerText = `${pct}%`;
+            
+            clearTimeout(brightnessTimeout);
+            brightnessTimeout = setTimeout(() => {
+                postSettings({ brightness: parseInt(value) });
+            }, 50);
+        }
+
+        let gainTimeout = null;
+        function updateGain(value) {
+            document.getElementById('gain-val').innerText = `${value.toFixed(1)}x`;
+            
+            clearTimeout(gainTimeout);
+            gainTimeout = setTimeout(() => {
+                postSettings({ gain: parseFloat(value) });
+            }, 50);
+        }
+
+        function toggleAutoCycle(enabled) {
+            postSettings({ autoCycle: enabled });
+        }
+
+        fetchStatus();
+        setInterval(fetchStatus, 250);
+    </script>
+</body>
+</html>
+)rawliteral";
+
+void init() {
+    Serial.println("[WebManager] Initializing WebServer on port 80...");
+
+    // 1. Serve root page
+    server.on("/", HTTP_GET, []() {
+        server.send_P(200, "text/html", INDEX_HTML);
+    });
+
+    // 2. Serve status JSON API
+    server.on("/api/status", HTTP_GET, []() {
+        DynamicJsonDocument doc(1024);
+        doc["source"] = (LEDManager::getSource() == SOURCE_SOUND) ? "Sound" : "WiFi";
+        doc["mode"] = (int)LEDManager::getActiveMode();
+        doc["modeName"] = LEDManager::getModeName(LEDManager::getActiveMode());
+        doc["brightness"] = LEDManager::getBrightness();
+        doc["gain"] = AudioProcessor::getGain();
+        doc["autoCycle"] = LEDManager::getAutoCycle();
+        doc["volume"] = AudioProcessor::getVolumeEnvelope();
+        
+        JsonArray modes = doc.createNestedArray("modes");
+        for (int i = 0; i < MODE_COUNT; i++) {
+            modes.add(LEDManager::getModeName((VisualizerMode)i));
+        }
+        
+        String response;
+        serializeJson(doc, response);
+        server.send(200, "application/json", response);
+    });
+
+    // 3. Handle status updates API
+    server.on("/api/settings", HTTP_POST, []() {
+        String body = server.arg("plain");
+        DynamicJsonDocument doc(512);
+        DeserializationError error = deserializeJson(doc, body);
+        
+        if (error) {
+            server.send(400, "text/plain", "Invalid JSON");
+            return;
+        }
+
+        if (doc.containsKey("source")) {
+            String srcStr = doc["source"];
+            if (srcStr == "Sound") {
+                LEDManager::setSource(SOURCE_SOUND);
+            } else if (srcStr == "WiFi") {
+                LEDManager::setSource(SOURCE_WIFI);
+            }
+        }
+        if (doc.containsKey("mode")) {
+            int m = doc["mode"];
+            if (m >= 0 && m < MODE_COUNT) {
+                LEDManager::setMode((VisualizerMode)m);
+            }
+        }
+        if (doc.containsKey("brightness")) {
+            int b = doc["brightness"];
+            if (b >= 0 && b <= 255) {
+                LEDManager::setBrightness(b);
+            }
+        }
+        if (doc.containsKey("gain")) {
+            float g = doc["gain"];
+            if (g >= 0.2f && g <= 5.0f) {
+                AudioProcessor::setGain(g);
+            }
+        }
+        if (doc.containsKey("autoCycle")) {
+            bool ac = doc["autoCycle"];
+            LEDManager::setAutoCycle(ac);
+        }
+
+        server.send(200, "application/json", "{\"status\":\"success\"}");
+    });
+
+    // -- diyHue Discovery Endpoint --
+    server.on("/detect", HTTP_GET, []() {
+        DynamicJsonDocument doc(512);
+        doc["name"] = "ESP32-C3 LED Matrix";
+        doc["protocol"] = "native_single";
+        doc["modelid"] = "LST002";
+        doc["type"] = "strip";
+        doc["mac"] = WiFi.macAddress();
+        doc["version"] = 1.0f;
+        
+        String response;
+        serializeJson(doc, response);
+        server.send(200, "application/json", response);
+        Serial.println("[WebManager] diyHue discovery scan received.");
+    });
+    
+    // -- diyHue State Query Endpoint --
+    server.on("/state", HTTP_GET, []() {
+        DynamicJsonDocument doc(512);
+        doc["on"] = lightState.on;
+        doc["bri"] = lightState.bri;
+        doc["colormode"] = "xy";
+        JsonArray xy = doc.createNestedArray("xy");
+        xy.add(lightState.x);
+        xy.add(lightState.y);
+        
+        String response;
+        serializeJson(doc, response);
+        server.send(200, "application/json", response);
+    });
+    
+    // -- diyHue State Control Handlers --
+    auto handlePutState = []() {
+        String body = server.arg("plain");
+        DynamicJsonDocument doc(1024);
+        DeserializationError error = deserializeJson(doc, body);
+        
+        if (error) {
+            server.send(400, "text/plain", "Invalid JSON body");
+            Serial.printf("[WebManager] diyHue JSON parse error: %s\n", error.c_str());
+            return;
+        }
+        
+        Serial.printf("[WebManager] diyHue State update: %s\n", body.c_str());
+        
+        if (doc.containsKey("on")) {
+            lightState.on = doc["on"];
+        }
+        if (doc.containsKey("bri")) {
+            lightState.bri = doc["bri"];
+        }
+        
+        if (doc.containsKey("xy")) {
+            lightState.x = doc["xy"][0];
+            lightState.y = doc["xy"][1];
+            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+        } else if (doc.containsKey("hue") && doc.containsKey("sat")) {
+            uint16_t h = doc["hue"];
+            uint8_t s = doc["sat"];
+            uint8_t fastled_hue = (uint32_t)h * 255 / 65535;
+            CHSV hsv(fastled_hue, s, lightState.bri);
+            CRGB rgb;
+            hsv2rgb_rainbow(hsv, rgb);
+            lightState.r = rgb.r;
+            lightState.g = rgb.g;
+            lightState.b = rgb.b;
+        } else if (doc.containsKey("ct")) {
+            uint16_t ct = doc["ct"];
+            CRGB rgb = convertCtToRgb(ct);
+            lightState.r = (rgb.r * lightState.bri) / 255;
+            lightState.g = (rgb.g * lightState.bri) / 255;
+            lightState.b = (rgb.b * lightState.bri) / 255;
+        } else {
+            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+        }
+        
+        Serial.printf("[WebManager] diyHue Parsed RGB color: R=%d, G=%d, B=%d\n", lightState.r, lightState.g, lightState.b);
+        
+        newCommandReceived = true;
+        server.send(200, "application/json", "{\"status\":\"success\"}");
+    };
+    
+    server.on("/state", HTTP_PUT, handlePutState);
+    server.on("/state", HTTP_POST, handlePutState);
+    
+    server.onNotFound([]() {
+        server.send(404, "text/plain", "Not Found");
+    });
+    
+    server.begin();
+    Serial.println("[WebManager] Server started successfully.");
+}
+
+void update() {
+    server.handleClient();
+}
+
+bool isOn() {
+    return lightState.on;
+}
+
+void getRgbColor(uint8_t& r, uint8_t& g, uint8_t& b) {
+    r = lightState.r;
+    g = lightState.g;
+    b = lightState.b;
+}
+
+uint8_t getBrightness() {
+    return lightState.bri;
+}
+
+bool hasNewCommand() {
+    return newCommandReceived;
+}
+
+void clearNewCommand() {
+    newCommandReceived = false;
+}
+
+} // namespace WebManager
