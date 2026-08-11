@@ -5,8 +5,8 @@
 
 CRGB leds[NUM_LEDS];
 static SourceMode currentSource = SOURCE_SOUND;
-static VisualizerMode currentMode = MODE_RAINBOW_WAVE;
-static bool autoCycleEnabled = true;
+static VisualizerMode currentMode = MODE_AUDIO_PARTICLES;
+static bool autoCycleEnabled = false;
 
 // Serpentine Index Mapping
 uint16_t getLEDIndex(uint8_t x, uint8_t y) {
@@ -26,9 +26,9 @@ void init() {
     // Initialize FastLED with GRB color order on LED_PIN
     FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, NUM_LEDS);
     
-    // Set a safe global brightness level (102 out of 255, approx 40% brightness)
+    // Set a safe global brightness level (10 out of 255)
     // to prevent drawing excessive current from a USB power source
-    FastLED.setBrightness(102);
+    FastLED.setBrightness(10);
     FastLED.clear();
     FastLED.show();
     
@@ -41,6 +41,9 @@ void update() {
     } else {
         // Choose rendering function based on active mode
         switch (currentMode) {
+            case MODE_AUDIO_PARTICLES:
+                drawAudioParticles();
+                break;
             case MODE_RAINBOW_WAVE:
                 drawRainbowWave();
                 break;
@@ -52,9 +55,6 @@ void update() {
                 break;
             case MODE_DIGITAL_RAIN:
                 drawDigitalRain();
-                break;
-            case MODE_AUDIO_PARTICLES:
-                drawAudioParticles();
                 break;
             case MODE_SPECTRUM_LINEAR:
                 drawSpectrumLinear();
@@ -110,11 +110,11 @@ void nextMode() {
 
 const char* getModeName(VisualizerMode mode) {
     switch (mode) {
+        case MODE_AUDIO_PARTICLES:    return "Particle";
         case MODE_RAINBOW_WAVE:       return "Rainbow Wave";
         case MODE_SOUND_RIPPLES:      return "Sound Ripples";
         case MODE_LAVA_LAMP:          return "Lava Lamp";
         case MODE_DIGITAL_RAIN:       return "Digital Rain";
-        case MODE_AUDIO_PARTICLES:    return "Particle";
         case MODE_SPECTRUM_LINEAR:    return "Linear Spectrum";
         case MODE_PULSING_TUNNEL:     return "Pulsing Tunnel";
         case MODE_MARIO_RUN:          return "Super Mario Run";

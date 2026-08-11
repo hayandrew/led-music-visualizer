@@ -577,9 +577,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
             <div class="card" style="display:flex; flex-direction:column; justify-content:center; gap: 8px;">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Source:</span><span id="info-source" style="font-weight:600;">Sound</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">Rainbow</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">0%</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.0x</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">Particle</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">4%</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.7x</span></div>
             </div>
         </div>
 
@@ -596,17 +596,17 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 <div class="control-row">
                     <div class="control-label">
                         Brightness
-                        <span id="brightness-val" class="control-value">40%</span>
+                        <span id="brightness-val" class="control-value">4%</span>
                     </div>
-                    <input type="range" id="brightness" min="0" max="255" value="102" oninput="updateBrightness(this.value)">
+                    <input type="range" id="brightness" min="0" max="255" value="10" oninput="updateBrightness(this.value)">
                 </div>
 
                 <div class="control-row" id="gain-container">
                     <div class="control-label">
                         Microphone Gain
-                        <span id="gain-val" class="control-value">1.0x</span>
+                        <span id="gain-val" class="control-value">1.7x</span>
                     </div>
-                    <input type="range" id="gain" min="2" max="50" value="10" oninput="updateGain(this.value / 10)">
+                    <input type="range" id="gain" min="2" max="50" value="17" oninput="updateGain(this.value / 10)">
                 </div>
             </div>
 
@@ -709,22 +709,22 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         const MODE_ICONS = [
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.2-6.8l-1.4 1.4M6.6 17.4l-1.4 1.4m13.6 0l-1.4-1.4M6.6 6.6L5.2 8"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0m-14 0a6 6 0 0 1 12 0m-10 0a4 4 0 0 1 8 0m-6 0a2 2 0 0 1 4 0"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c-4 4-6 6.5-6 10a6 6 0 0 0 12 0c0-3.5-2-6-6-10z"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v10m8-10v6M12 3v14m-8-6v4m16-4v2"/></svg>',
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.2-6.8l-1.4 1.4M6.6 17.4l-1.4 1.4m13.6 0l-1.4-1.4M6.6 6.6L5.2 8"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18M3 14h18M3 10h18M3 6h18"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
         ];
 
         const MODE_DESCS = [
+            'Random, physics-simulated particle explosion triggered by sound peaks.',
             'Flowing rainbow color wave traveling across the matrix.',
             'Expanding concentric circular rings reacting to audio peak amplitude.',
             'Slow moving, organic heat bubbles drifting upwards.',
             'Matrix-inspired vertical code rain with audio-modulated speeds.',
-            'Random, physics-simulated particle explosion triggered by sound peaks.',
             '7-band vertical equalizer reacting to real-time frequency spectrum.',
             'Pulsing concentric tunnels reacting to bass frequency ranges.',
             'Classic 8-bit platformer character running along sound responsive terrain.'
