@@ -15,7 +15,15 @@ void setup() {
   // Configure static IP to speed up connection and match reference setup
   WiFi.mode(WIFI_STA);
   IPAddress local_IP(192, 168, 68, 50);
-  IPAddress gateway(192, 168, 68, 1);
+  #if defined(DEVICE_IP)
+    if (!local_IP.fromString(DEVICE_IP)) {
+      Serial.println("[WiFi] Failed to parse DEVICE_IP from macro! Using default 192.168.68.50");
+      local_IP = IPAddress(192, 168, 68, 50);
+    }
+  #endif
+
+  // Derive gateway address from the device IP (setting last octet to 1)
+  IPAddress gateway(local_IP[0], local_IP[1], local_IP[2], 1);
   IPAddress subnet(255, 255, 255, 0);
   IPAddress primaryDNS(8, 8, 8, 8);
   IPAddress secondaryDNS(8, 8, 4, 4);

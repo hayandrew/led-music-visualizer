@@ -770,6 +770,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             postSettings({ source });
         }
 
+        function setMode(idx) {
+            postSettings({ mode: idx });
+        }
+
         // Debounce sliders to prevent overloading ESP32 WebServer
         let brightnessTimeout = null;
         function updateBrightness(value) {
