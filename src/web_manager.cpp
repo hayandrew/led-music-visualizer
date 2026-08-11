@@ -6,6 +6,7 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include <FastLED.h>
+#include <HTTPClient.h>
 
 namespace WebManager {
 
@@ -578,7 +579,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             <div class="card" style="display:flex; flex-direction:column; justify-content:center; gap: 8px;">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Source:</span><span id="info-source" style="font-weight:600;">Sound</span></div>
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">White Waveform</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">4%</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">8%</span></div>
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.7x</span></div>
             </div>
         </div>
@@ -596,9 +597,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 <div class="control-row">
                     <div class="control-label">
                         Brightness
-                        <span id="brightness-val" class="control-value">4%</span>
+                        <span id="brightness-val" class="control-value">8%</span>
                     </div>
-                    <input type="range" id="brightness" min="0" max="255" value="10" oninput="updateBrightness(this.value)">
+                    <input type="range" id="brightness" min="0" max="255" value="20" oninput="updateBrightness(this.value)">
                 </div>
 
                 <div class="control-row" id="gain-container">
@@ -606,7 +607,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                         Microphone Gain
                         <span id="gain-val" class="control-value">1.7x</span>
                     </div>
-                    <input type="range" id="gain" min="2" max="50" value="17" oninput="updateGain(this.value / 10)">
+                    <input type="range" id="gain" min="0.1" max="2.0" step="0.1" value="1.7" oninput="updateGain(parseFloat(this.value))">
                 </div>
             </div>
 
@@ -689,7 +690,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
             document.getElementById('info-gain').innerText = `${data.gain.toFixed(1)}x`;
             document.getElementById('gain-val').innerText = `${data.gain.toFixed(1)}x`;
-            document.getElementById('gain').value = Math.round(data.gain * 10);
+            document.getElementById('gain').value = data.gain;
 
             document.getElementById('auto-cycle').checked = data.autoCycle;
 
@@ -809,8 +810,50 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
+static QueueHandle_t statusQueue = NULL;
+
+static void pushStatusTask(void* parameter) {
+    while (true) {
+        char* payload = NULL;
+        if (statusQueue != NULL && xQueueReceive(statusQueue, &payload, portMAX_DELAY) == pdPASS) {
+            if (payload != NULL) {
+                if (WiFi.status() == WL_CONNECTED) {
+                    HTTPClient http;
+                    http.begin("http://192.168.68.50/api/notification");
+                    http.addHeader("Content-Type", "application/json");
+                    http.setTimeout(1000);
+                    
+                    int httpCode = http.POST(payload);
+                    if (httpCode > 0) {
+                        Serial.printf("[WebManager] Async status pushed to remote, HTTP code: %d\n", httpCode);
+                    } else {
+                        Serial.printf("[WebManager] Async push failed, error: %s\n", http.errorToString(httpCode).c_str());
+                    }
+                    http.end();
+                }
+                free(payload);
+            }
+        }
+    }
+}
+
 void init() {
     Serial.println("[WebManager] Initializing WebServer on port 80...");
+
+    // Create the background task and queue for push notifications
+    statusQueue = xQueueCreate(5, sizeof(char*));
+    if (statusQueue != NULL) {
+        xTaskCreate(
+            pushStatusTask,
+            "pushStatusTask",
+            4096,
+            NULL,
+            1,
+            NULL
+        );
+    } else {
+        Serial.println("[WebManager] Failed to create status queue!");
+    }
 
     // 1. Serve root page
     server.on("/", HTTP_GET, []() {
@@ -881,6 +924,7 @@ void init() {
         }
 
         server.send(200, "application/json", "{\"status\":\"success\"}");
+        pushStatusToRemote();
     });
 
     // -- diyHue Discovery Endpoint --
@@ -963,6 +1007,7 @@ void init() {
         
         newCommandReceived = true;
         server.send(200, "application/json", "{\"status\":\"success\"}");
+        pushStatusToRemote();
     };
     
     server.on("/state", HTTP_PUT, handlePutState);
@@ -1000,6 +1045,30 @@ bool hasNewCommand() {
 
 void clearNewCommand() {
     newCommandReceived = false;
+}
+
+void pushStatusToRemote() {
+    if (WiFi.status() != WL_CONNECTED || statusQueue == NULL) {
+        return;
+    }
+    
+    DynamicJsonDocument doc(512);
+    doc["source"] = (LEDManager::getSource() == SOURCE_SOUND) ? "Sound" : "WiFi";
+    doc["mode"] = (int)LEDManager::getActiveMode();
+    doc["brightness"] = LEDManager::getBrightness();
+    doc["gain"] = AudioProcessor::getGain();
+    doc["autoCycle"] = LEDManager::getAutoCycle();
+    
+    String payload;
+    serializeJson(doc, payload);
+    
+    char* queueMsg = strdup(payload.c_str());
+    if (queueMsg != NULL) {
+        if (xQueueSend(statusQueue, &queueMsg, 0) != pdPASS) {
+            Serial.println("[WebManager] Status push queue full, dropping notification");
+            free(queueMsg);
+        }
+    }
 }
 
 } // namespace WebManager

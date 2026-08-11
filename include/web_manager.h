@@ -16,6 +16,9 @@ namespace WebManager {
     uint8_t getBrightness();
     bool hasNewCommand();
     void clearNewCommand();
+
+    // Push the current visualizer configuration/status to the C3 remote control
+    void pushStatusToRemote();
 }
 
 #endif // WEB_MANAGER_H

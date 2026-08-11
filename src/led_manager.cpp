@@ -26,9 +26,9 @@ void init() {
     // Initialize FastLED with GRB color order on LED_PIN
     FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, NUM_LEDS);
     
-    // Set a safe global brightness level (10 out of 255)
+    // Set a safe global brightness level (20 out of 255)
     // to prevent drawing excessive current from a USB power source
-    FastLED.setBrightness(10);
+    FastLED.setBrightness(20);
     FastLED.clear();
     FastLED.show();
     

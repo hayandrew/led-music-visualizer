@@ -51,8 +51,8 @@ void drawLavaLamp() {
         smoothedBeat = smoothedBeat * 0.88f + bassVal * 0.12f; // Smooth decay
     }
 
-    // Scale lava lamp blob brightness with the beat (dimmer when quiet, very bright on beats)
-    float soundMult = 0.3f + 0.9f * smoothedBeat;
+    // Scale lava lamp blob brightness with the beat (lessen contrast: brighter minimum, gentler pulse)
+    float soundMult = 0.6f + 0.5f * smoothedBeat;
 
     for (uint8_t x = 0; x < MATRIX_WIDTH; x++) {
         for (uint8_t y = 0; y < MATRIX_HEIGHT; y++) {

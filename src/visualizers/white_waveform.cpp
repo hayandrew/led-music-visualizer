@@ -11,11 +11,11 @@ void drawWhiteWaveform() {
     float* audioBuffer = AudioProcessor::getAudioBuffer();
     float peak = AudioProcessor::getPeakAmplitude();
 
-    // Dynamically scale based on peak amplitude (auto-gain)
-    float targetScale = 8.0f / (peak + 1.0f);
-    static float smoothScale = 0.05f;
+    // Dynamically scale based on peak amplitude (auto-gain) with a baseline offset to reduce low-volume sensitivity
+    float targetScale = 6.0f / (peak + 150.0f);
+    static float smoothScale = 0.02f;
     smoothScale = smoothScale * 0.9f + targetScale * 0.1f;
-    if (smoothScale > 0.5f) smoothScale = 0.5f;
+    if (smoothScale > 0.08f) smoothScale = 0.08f;
 
     // Phase offset for scrolling the waveform
     static uint16_t phase = 0;

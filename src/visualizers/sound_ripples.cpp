@@ -30,7 +30,7 @@ void drawSoundRipples() {
     float delta = peak - lastPeak;
     lastPeak = peak;
 
-    if (delta > 1800.0f && env > 800.0f) { // Transient sound trigger
+    if (delta > 400.0f && env > 200.0f) { // Transient sound trigger
         // Find an inactive ripple slot
         for (int i = 0; i < 5; i++) {
             if (!ripples[i].active) {

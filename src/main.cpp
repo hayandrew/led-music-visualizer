@@ -128,6 +128,7 @@ void loop() {
   if (currentMode != lastActiveMode) {
     lastActiveMode = currentMode;
     lastModeSwitch = millis();
+    WebManager::pushStatusToRemote();
   }
 
   if (LEDManager::getSource() == SOURCE_SOUND && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 5000)) {
