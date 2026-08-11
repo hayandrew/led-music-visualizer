@@ -9,7 +9,8 @@ enum SourceMode {
 };
 
 enum VisualizerMode {
-    MODE_AUDIO_PARTICLES = 0,
+    MODE_WHITE_WAVEFORM = 0,
+    MODE_AUDIO_PARTICLES,
     MODE_RAINBOW_WAVE,
     MODE_SOUND_RIPPLES,
     MODE_LAVA_LAMP,

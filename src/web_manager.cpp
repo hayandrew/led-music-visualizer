@@ -577,7 +577,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
             <div class="card" style="display:flex; flex-direction:column; justify-content:center; gap: 8px;">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Source:</span><span id="info-source" style="font-weight:600;">Sound</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">Particle</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">White Waveform</span></div>
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">4%</span></div>
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.7x</span></div>
             </div>
@@ -709,6 +709,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         const MODE_ICONS = [
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-9 4 18 3-13 3 4h5"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.2-6.8l-1.4 1.4M6.6 17.4l-1.4 1.4m13.6 0l-1.4-1.4M6.6 6.6L5.2 8"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0m-14 0a6 6 0 0 1 12 0m-10 0a4 4 0 0 1 8 0m-6 0a2 2 0 0 1 4 0"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
@@ -720,6 +721,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         ];
 
         const MODE_DESCS = [
+            'White oscilloscope-style audio waveform with peak amplitude centered.',
             'Random, physics-simulated particle explosion triggered by sound peaks.',
             'Flowing rainbow color wave traveling across the matrix.',
             'Expanding concentric circular rings reacting to audio peak amplitude.',

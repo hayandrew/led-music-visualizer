@@ -5,7 +5,7 @@
 
 CRGB leds[NUM_LEDS];
 static SourceMode currentSource = SOURCE_SOUND;
-static VisualizerMode currentMode = MODE_AUDIO_PARTICLES;
+static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
 static bool autoCycleEnabled = false;
 
 // Serpentine Index Mapping
@@ -41,6 +41,9 @@ void update() {
     } else {
         // Choose rendering function based on active mode
         switch (currentMode) {
+            case MODE_WHITE_WAVEFORM:
+                drawWhiteWaveform();
+                break;
             case MODE_AUDIO_PARTICLES:
                 drawAudioParticles();
                 break;
@@ -110,6 +113,7 @@ void nextMode() {
 
 const char* getModeName(VisualizerMode mode) {
     switch (mode) {
+        case MODE_WHITE_WAVEFORM:     return "White Waveform";
         case MODE_AUDIO_PARTICLES:    return "Particle";
         case MODE_RAINBOW_WAVE:       return "Rainbow Wave";
         case MODE_SOUND_RIPPLES:      return "Sound Ripples";

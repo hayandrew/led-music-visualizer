@@ -20,6 +20,7 @@ void drawPulsingTunnel();
 void drawMarioRun();
 void drawLavaLamp();
 void drawAudioParticles();
+void drawWhiteWaveform();
 void drawDiyHueColor();
 void drawSubscribe();
 
