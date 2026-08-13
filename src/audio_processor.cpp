@@ -42,6 +42,7 @@ void audioCaptureTask(void* parameter) {
             uint16_t samples_count = bytes_read / sizeof(int32_t);
             float currentMax = -999999.0f;
             float currentMin = 999999.0f;
+            float temp_samples[I2S_BUFFER_SIZE];
             
             for (uint16_t i = 0; i < samples_count; i++) {
                 // Convert 32-bit slot sample (24-bit MSB-aligned data)
@@ -53,7 +54,7 @@ void audioCaptureTask(void* parameter) {
                 last_x = raw_val;
                 last_y = filtered;
                 
-                audioBuffer[i] = filtered;
+                temp_samples[i] = filtered;
                 
                 // Track min and max for peak-to-peak amplitude
                 if (filtered > currentMax) currentMax = filtered;
@@ -63,6 +64,20 @@ void audioCaptureTask(void* parameter) {
             // Calculate peak-to-peak amplitude
             float p2p = currentMax - currentMin;
             if (p2p < 0.0f) p2p = 0.0f;
+            
+            // Noise Gate / Squelch: Smoothly attenuate values below the threshold (approx. 700.0f peak-to-peak)
+            const float NOISE_THRESHOLD = 700.0f;
+            float gateFactor = 1.0f;
+            if (p2p < NOISE_THRESHOLD) {
+                float ratio = p2p / NOISE_THRESHOLD;
+                gateFactor = ratio * ratio; // Quadratic curve for smooth decay
+                p2p = p2p * gateFactor;
+            }
+            
+            // Write gated samples to main buffer
+            for (uint16_t i = 0; i < samples_count; i++) {
+                audioBuffer[i] = temp_samples[i] * gateFactor;
+            }
             
             peakAmplitude = p2p;
             

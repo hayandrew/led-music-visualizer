@@ -5,12 +5,58 @@
 #include "led_manager.h"
 #include "audio_processor.h"
 #include "web_manager.h"
+#include "visualizers.h"
+
+void drawCenteredThreeDots(unsigned long ms) {
+  FastLED.clear();
+  int y = 8;
+  int x_coords[3] = {5, 7, 9};
+  for (int i = 0; i < 3; i++) {
+    int x = x_coords[i];
+    float phase = ms / 150.0f - i * 1.5f;
+    float pulse = (sin(phase) + 1.0f) / 2.0f;
+    uint8_t brightness = 50 + 205 * pulse;
+    uint16_t idx = getLEDIndex(x, y);
+    leds[idx] = CRGB(0, brightness, brightness);
+  }
+  FastLED.show();
+}
+
+void drawProhibitionSign() {
+  float cx = (MATRIX_WIDTH - 1) / 2.0f;
+  float cy = (MATRIX_HEIGHT - 1) / 2.0f;
+  float R_outer = 6.5f;
+  float R_inner = 4.5f;
+  float slash_thickness = 1.0f;
+
+  FastLED.clear();
+  for (uint8_t x = 0; x < MATRIX_WIDTH; x++) {
+    for (uint8_t y = 0; y < MATRIX_HEIGHT; y++) {
+      float dx = x - cx;
+      float dy = y - cy;
+      float d = sqrt(dx * dx + dy * dy);
+      
+      bool isRing = (d >= R_inner && d <= R_outer);
+      bool isSlash = (d < R_inner && (abs(dx - dy) / 1.4142f <= slash_thickness));
+      
+      if (isRing || isSlash) {
+        uint16_t idx = getLEDIndex(x, y);
+        leds[idx] = CRGB(255, 0, 0);
+      }
+    }
+  }
+  FastLED.show();
+}
+
 
 void setup() {
   // Initialize Serial logging
   Serial.begin(115200);
   delay(1000);
   Serial.println("\n=== ESP32-C3 LED Visualizer Starting ===");
+
+  // Initialize LEDs via Manager early so we can draw status on connection failure/boot
+  LEDManager::init();
 
   // Configure static IP to speed up connection and match reference setup
   WiFi.mode(WIFI_STA);
@@ -40,20 +86,40 @@ void setup() {
     #error "WIFI_SSID and WIFI_PASS must be defined in .env!"
   #endif
 
-  // Wait for connection with a timeout
+  // Wait for connection with a timeout of 10 seconds, retrying every 2 seconds, while showing the boot animation
   int retries = 0;
-  while (WiFi.status() != WL_CONNECTED && retries < 20) {
-    delay(500);
-    Serial.print(".");
-    retries++;
+  unsigned long startWait = millis();
+  unsigned long lastRetry = millis();
+  while (WiFi.status() != WL_CONNECTED && (millis() - startWait < 10000)) {
+    // Center-aligned 3 dot animation
+    drawCenteredThreeDots(millis());
+    delay(50); // ~20 FPS
+
+    if (millis() - lastRetry >= 2000) {
+      if (WiFi.status() != WL_CONNECTED) {
+        Serial.printf("\n[WiFi] Connection attempt %d failed. Retrying...\n", retries + 1);
+        WiFi.begin(WIFI_SSID, WIFI_PASS);
+        retries++;
+      }
+      lastRetry = millis();
+    }
   }
   
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("\n[WiFi] Connected successfully!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
+    FastLED.clear();
+    FastLED.show();
   } else {
-    Serial.println("\n[WiFi] Connection failed! Operating offline.");
+    Serial.println("\n[WiFi] Connection failed after 10 seconds! Operating offline.");
+    // Show a large red prohibition sign symbol on the panel for 10 seconds.
+    drawProhibitionSign();
+    delay(10000);
+    FastLED.clear();
+    FastLED.show();
+    // Then autocycle the visualizations every 10 seconds.
+    LEDManager::setAutoCycle(true);
   }
 
   // Set up OTA port (default is 3232, but standard is fine)
@@ -69,14 +135,19 @@ void setup() {
       type = "filesystem";
     }
     Serial.println("[OTA] Start updating " + type);
+    FastLED.clear();
+    FastLED.show();
   });
 
   ArduinoOTA.onEnd([]() {
     Serial.println("\n[OTA] End of update. Rebooting...");
+    FastLED.clear();
+    FastLED.show();
   });
 
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
     Serial.printf("[OTA] Progress: %u%%\r", (progress / (total / 100)));
+    drawCenteredThreeDots(millis());
   });
 
   ArduinoOTA.onError([](ota_error_t error) {
@@ -86,6 +157,8 @@ void setup() {
     else if (error == OTA_CONNECT_ERROR) { Serial.println("Connect Failed"); }
     else if (error == OTA_RECEIVE_ERROR) { Serial.println("Receive Failed"); }
     else if (error == OTA_END_ERROR) { Serial.println("End Failed"); }
+    FastLED.clear();
+    FastLED.show();
   });
 
   ArduinoOTA.begin();
@@ -93,9 +166,6 @@ void setup() {
 
   // Initialize I2S Audio Processor
   AudioProcessor::init();
-
-  // Initialize LEDs via Manager
-  LEDManager::init();
 
   // Initialize Web Manager (Web UI & diyHue API)
   WebManager::init();
@@ -120,7 +190,7 @@ void loop() {
     AudioProcessor::clearNewBufferFlag();
   }
 
-  // 2. Auto-cycle visualizer modes every 5 seconds (if enabled and source is Sound)
+  // 2. Auto-cycle visualizer modes every 10 seconds (if enabled and source is Sound)
   static unsigned long lastModeSwitch = millis();
   static VisualizerMode lastActiveMode = LEDManager::getActiveMode();
   VisualizerMode currentMode = LEDManager::getActiveMode();
@@ -131,7 +201,7 @@ void loop() {
     WebManager::pushStatusToRemote();
   }
 
-  if (LEDManager::getSource() == SOURCE_SOUND && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 5000)) {
+  if (LEDManager::getSource() == SOURCE_SOUND && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
     lastModeSwitch = millis();
     LEDManager::nextMode();
   }
