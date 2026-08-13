@@ -1,0 +1,266 @@
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:4:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h:33:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/freertos/include/freertos/FreeRTOS.h:63:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/freertos/include/freertos/portable.h:51:
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/freertos/port/riscv/include/freertos/portmacro.h:439:20: warning: section does not match previous declaration [-Wsection]
+  439 | static inline bool IRAM_ATTR xPortCanYield(void)
+      |                    ^
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_common/include/esp_attr.h:23:19: note: expanded from macro 'IRAM_ATTR'
+   23 | #define IRAM_ATTR _SECTION_ATTR_IMPL(".iram1", __COUNTER__)
+      |                   ^
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_common/include/esp_attr.h:150:61: note: expanded from macro '_SECTION_ATTR_IMPL'
+  150 | #define _SECTION_ATTR_IMPL(SECTION, COUNTER) __attribute__((section(SECTION "." _COUNTER_STRINGIFY(COUNTER))))
+      |                                                             ^
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/freertos/port/riscv/include/freertos/portmacro.h:271:20: note: previous attribute is here
+  271 | static inline bool IRAM_ATTR xPortCanYield(void);
+      |                    ^
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_common/include/esp_attr.h:23:19: note: expanded from macro 'IRAM_ATTR'
+   23 | #define IRAM_ATTR _SECTION_ATTR_IMPL(".iram1", __COUNTER__)
+      |                   ^
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_common/include/esp_attr.h:150:61: note: expanded from macro '_SECTION_ATTR_IMPL'
+  150 | #define _SECTION_ATTR_IMPL(SECTION, COUNTER) __attribute__((section(SECTION "." _COUNTER_STRINGIFY(COUNTER))))
+      |                                                             ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:4:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h:196:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/cores/esp32/HardwareSerial.h:54:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/cores/esp32/HWCDC.h:20:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_event/include/esp_event.h:28:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_event/include/esp_event_legacy.h:22:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_netif/include/esp_netif.h:26:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_eth/include/esp_eth_netif_glue.h:16:
+In file included from /Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_eth/include/esp_eth.h:17:
+/Users/andyhay/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32c3/include/esp_eth/include/esp_eth_mac.h:358:5: warning: empty struct has size 0 in C, size 1 in C++ [-Wextern-c-compat]
+  358 |     struct {
+      |     ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:76:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/led_sysdefs.h:86:2: error: "This platform isn't recognized by FastLED... yet.  See comments in FastLED/led_sysdefs.h for options."
+   86 | #error "This platform isn't recognized by FastLED... yet.  See comments in FastLED/led_sysdefs.h for options."
+      |  ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:112:11: error: unknown type name 'RwReg'
+  112 |         volatile RwReg *mPort;    ///< Output register for the pin
+      |                  ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:113:11: error: unknown type name 'RoReg'
+  113 |         volatile RoReg *mInPort;  ///< Input register for the pin
+      |                  ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:114:2: error: unknown type name 'RwReg'
+  114 |         RwReg mPinMask;  ///< Bitmask for the pin within its register
+      |         ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:133:19: error: unknown type name 'RwReg'
+  133 |         typedef volatile RwReg * port_ptr_t;  ///< type for a pin read/write register, volatile
+      |                          ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:134:10: error: unknown type name 'RwReg'
+  134 |         typedef RwReg port_t;  ///< type for a pin read/write register, non-volatile
+      |                 ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:160:17: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  160 |         inline void hi(FASTLED_REGISTER port_ptr_t port) __attribute__ ((always_inline)) { *port |= mPinMask; }
+      |                        ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:163:17: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  163 |         inline void lo(FASTLED_REGISTER port_ptr_t port) __attribute__ ((always_inline)) { *port &= ~mPinMask; }
+      |                        ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:167:18: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  167 |         inline void set(FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) { *mPort = val; }
+      |                         ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:172:22: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  172 |         inline void fastset(FASTLED_REGISTER port_ptr_t port, FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) { *port  = val; }
+      |                             ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:172:56: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  172 |         inline void fastset(FASTLED_REGISTER port_ptr_t port, FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) { *port  = val; }
+      |                                                               ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:121:21: error: unknown type name 'RwReg'
+  121 |                 mPort = (volatile RwReg*)portOutputRegister(digitalPinToPort(mPin));
+      |                                   ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:122:23: error: unknown type name 'RoReg'
+  122 |                 mInPort = (volatile RoReg*)portInputRegister(digitalPinToPort(mPin));
+      |                                     ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:195:34: error: cannot initialize object parameter of type 'Pin' with an expression of type 'OutputPin'
+  195 |         OutputPin(int pin) : Pin(pin) { setOutput(); }
+      |                                         ^~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:202:33: error: cannot initialize object parameter of type 'Pin' with an expression of type 'InputPin'
+  202 |         InputPin(int pin) : Pin(pin) { setInput(); }
+      |                                        ^~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:373:19: error: unknown type name 'RwReg'
+  373 |         typedef volatile RwReg * port_ptr_t;  ///< @copydoc Pin::port_ptr_t
+      |                          ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:374:10: error: unknown type name 'RwReg'
+  374 |         typedef RwReg port_t;  ///< @copydoc Pin::port_t
+      |                 ^
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:393:24: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  393 |         inline static void hi(FASTLED_REGISTER port_ptr_t port) __attribute__ ((always_inline)) {
+      |                               ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:397:24: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  397 |         inline static void lo(FASTLED_REGISTER port_ptr_t port) __attribute__ ((always_inline)) {
+      |                               ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:401:25: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  401 |         inline static void set(FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) {
+      |                                ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:406:29: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  406 |         inline static void fastset(FASTLED_REGISTER port_ptr_t port, FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) {
+      |                                    ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:83:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastpin.h:406:63: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+  406 |         inline static void fastset(FASTLED_REGISTER port_ptr_t port, FASTLED_REGISTER port_t val) __attribute__ ((always_inline)) {
+      |                                                                      ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:84:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastspi_types.h:42:48: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   42 |     static FASTLED_FORCE_INLINE uint8_t adjust(FASTLED_REGISTER uint8_t data) { return data; }
+      |                                                ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:84:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastspi_types.h:48:48: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   48 |     static FASTLED_FORCE_INLINE uint8_t adjust(FASTLED_REGISTER uint8_t data, FASTLED_REGISTER uint8_t scale) { return scale8(data, scale); }
+      |                                                ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:84:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fastspi_types.h:48:79: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   48 |     static FASTLED_FORCE_INLINE uint8_t adjust(FASTLED_REGISTER uint8_t data, FASTLED_REGISTER uint8_t scale) { return scale8(data, scale); }
+      |                                                                               ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:4:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr.h:17:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr_legacy.h:14:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/avr_pin.h:18:28: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   18 |     inline static void set(FASTLED_REGISTER uint8_t val) __attribute__((always_inline)) { _PORT::r() = val; }
+      |                            ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:4:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr.h:17:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr_legacy.h:14:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/avr_pin.h:24:27: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   24 |     inline static void hi(FASTLED_REGISTER port_ptr_t /*port*/) __attribute__((always_inline)) { hi(); }
+      |                           ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:4:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr.h:17:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr_legacy.h:14:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/avr_pin.h:25:27: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   25 |     inline static void lo(FASTLED_REGISTER port_ptr_t /*port*/) __attribute__((always_inline)) { lo(); }
+      |                           ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:4:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr.h:17:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr_legacy.h:14:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/avr_pin.h:26:32: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   26 |     inline static void fastset(FASTLED_REGISTER port_ptr_t /*port*/, FASTLED_REGISTER uint8_t val) __attribute__((always_inline)) { set(val); }
+      |                                ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:4:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr.h:17:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastpin_avr_legacy.h:14:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/avr_pin.h:26:70: warning: 'register' storage class specifier is deprecated and incompatible with C++17 [-Wdeprecated-register]
+   26 |     inline static void fastset(FASTLED_REGISTER port_ptr_t /*port*/, FASTLED_REGISTER uint8_t val) __attribute__((always_inline)) { set(val); }
+      |                                                                      ^~~~~~~~~~~~~~~~
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/fl/register.h:9:28: note: expanded from macro 'FASTLED_REGISTER'
+    9 |   #define FASTLED_REGISTER register
+      |                            ^
+In file included from src/visualizers/lava_lamp.cpp:1:
+In file included from include/visualizers.h:5:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/FastLED.h:87:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms.h:60:
+In file included from .pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/fastled_avr.h:6:
+.pio/libdeps/esp32-c3-devkitm-1_ota/FastLED/src/platforms/avr/clockless_trinket.h:6:10: fatal error: 'avr/interrupt.h' file not found
+    6 | #include <avr/interrupt.h> // for cli/se definitions
+      |          ^~~~~~~~~~~~~~~~~
+20 warnings and 13 errors generated.

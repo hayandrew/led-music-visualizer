@@ -1,8 +1,8 @@
 #include "visualizers.h"
-#include "led_manager.h"
 #include "audio_processor.h"
 #include "project_config.h"
 #include <FastLED.h>
+
 
 // 14. Lava Lamp (Metaballs floating vertically, changing colors slowly, brightness reactive to audio)
 void drawLavaLamp() {
