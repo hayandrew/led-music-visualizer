@@ -1,5 +1,4 @@
 #include "web_manager.h"
-#include "ble_manager.h"
 #include "project_config.h"
 #include "led_manager.h"
 #include "audio_processor.h"
@@ -811,11 +810,50 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
+static QueueHandle_t statusQueue = NULL;
+
+static void pushStatusTask(void* parameter) {
+    while (true) {
+        char* payload = NULL;
+        if (statusQueue != NULL && xQueueReceive(statusQueue, &payload, portMAX_DELAY) == pdPASS) {
+            if (payload != NULL) {
+                if (WiFi.status() == WL_CONNECTED) {
+                    HTTPClient http;
+                    http.begin("http://192.168.68.50/api/notification");
+                    http.addHeader("Content-Type", "application/json");
+                    http.setTimeout(1000);
+                    
+                    int httpCode = http.POST(payload);
+                    if (httpCode > 0) {
+                        Serial.printf("[WebManager] Async status pushed to remote, HTTP code: %d\n", httpCode);
+                    } else {
+                        Serial.printf("[WebManager] Async push failed, error: %s\n", http.errorToString(httpCode).c_str());
+                    }
+                    http.end();
+                }
+                free(payload);
+            }
+        }
+    }
+}
 
 void init() {
     Serial.println("[WebManager] Initializing WebServer on port 80...");
 
-
+    // Create the background task and queue for push notifications
+    statusQueue = xQueueCreate(5, sizeof(char*));
+    if (statusQueue != NULL) {
+        xTaskCreate(
+            pushStatusTask,
+            "pushStatusTask",
+            4096,
+            NULL,
+            1,
+            NULL
+        );
+    } else {
+        Serial.println("[WebManager] Failed to create status queue!");
+    }
 
     // 1. Serve root page
     server.on("/", HTTP_GET, []() {
@@ -1010,7 +1048,27 @@ void clearNewCommand() {
 }
 
 void pushStatusToRemote() {
-    BLEManager::pushStatusToRemote();
+    if (WiFi.status() != WL_CONNECTED || statusQueue == NULL) {
+        return;
+    }
+    
+    DynamicJsonDocument doc(512);
+    doc["source"] = (LEDManager::getSource() == SOURCE_SOUND) ? "Sound" : "WiFi";
+    doc["mode"] = (int)LEDManager::getActiveMode();
+    doc["brightness"] = LEDManager::getBrightness();
+    doc["gain"] = AudioProcessor::getGain();
+    doc["autoCycle"] = LEDManager::getAutoCycle();
+    
+    String payload;
+    serializeJson(doc, payload);
+    
+    char* queueMsg = strdup(payload.c_str());
+    if (queueMsg != NULL) {
+        if (xQueueSend(statusQueue, &queueMsg, 0) != pdPASS) {
+            Serial.println("[WebManager] Status push queue full, dropping notification");
+            free(queueMsg);
+        }
+    }
 }
 
 } // namespace WebManager
