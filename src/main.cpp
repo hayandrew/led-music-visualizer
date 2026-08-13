@@ -5,6 +5,7 @@
 #include "led_manager.h"
 #include "audio_processor.h"
 #include "web_manager.h"
+#include "ble_manager.h"
 
 void setup() {
   // Initialize Serial logging
@@ -99,6 +100,7 @@ void setup() {
 
   // Initialize Web Manager (Web UI & diyHue API)
   WebManager::init();
+  BLEManager::init();
 
   Serial.println("=== Setup Complete. Entering loop ===\n");
 }
