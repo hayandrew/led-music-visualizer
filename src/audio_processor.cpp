@@ -266,7 +266,7 @@ void runFFT() {
 }
 
 void setGain(float gain) {
-    if (gain < 0.1f) gain = 0.1f;
+    if (gain < 0.2f) gain = 0.2f;
     if (gain > 10.0f) gain = 10.0f;
     audioGain = gain;
 }

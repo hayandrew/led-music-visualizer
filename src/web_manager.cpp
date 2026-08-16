@@ -617,14 +617,14 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
         .header-right {
             flex: 1.5;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 8px 16px;
             background: rgba(0, 0, 0, 0.15);
-            padding: 8px 16px;
+            padding: 10px 16px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.03);
+            min-width: 260px;
         }
 
         .status-item {
@@ -708,12 +708,12 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 <span id="info-source" class="val">Sound</span>
             </div>
             <div class="status-item">
-                <span class="label">Active Mode</span>
-                <span id="info-mode" class="val">White Waveform</span>
-            </div>
-            <div class="status-item">
                 <span class="label">Brightness</span>
                 <span id="info-brightness" class="val">8%</span>
+            </div>
+            <div class="status-item">
+                <span class="label">Visualizer</span>
+                <span id="info-mode" class="val">White Waveform</span>
             </div>
             <div class="status-item">
                 <span class="label">Mic Gain</span>
@@ -726,7 +726,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
         <div class="card controls-section">
             <div class="control-row">
-                <div class="control-label">Input Source</div>
+                <div class="control-label">Source</div>
                 <div class="segmented-control">
                     <button class="segment-btn active" data-source="Sound" onclick="setSource('Sound')">Sound Reactive</button>
                     <button class="segment-btn" data-source="WiFi" onclick="setSource('WiFi')">Wi-Fi (diyHue)</button>
@@ -745,7 +745,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 <div class="control-row" id="gain-container">
                     <div class="control-label">Mic Gain</div>
                     <div style="display: flex; align-items: center; gap: 15px;">
-                        <input type="range" id="gain" min="0.1" max="2.0" step="0.1" value="0.7" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
+                        <input type="range" id="gain" min="0.2" max="2.0" step="0.1" value="0.7" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
                         <span id="gain-val" class="control-value" style="min-width: 48px; text-align: right;">0.7x</span>
                     </div>
                 </div>
@@ -764,7 +764,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         </div>
 
         <div class="card" id="modes-panel">
-            <h2 class="modes-title">Visualization Modes</h2>
+            <h2 class="modes-title">Visualizer</h2>
             <div class="modes-grid" id="modes-container">
                 <!-- Modes dynamically injected -->
             </div>
@@ -795,6 +795,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         async function fetchStatus() {
+            const requestTime = Date.now();
             try {
                 const res = await fetch(API_STATUS);
                 if (!res.ok) throw new Error('API Error');
@@ -803,19 +804,17 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 document.getElementById('status-dot').className = 'status-dot';
                 document.getElementById('status-text').innerText = 'Connected';
                 
-                updateUI(data);
+                updateUI(data, requestTime);
             } catch (err) {
                 document.getElementById('status-dot').className = 'status-dot disconnected';
                 document.getElementById('status-text').innerText = 'Reconnecting...';
             }
         }
 
-        function updateUI(data) {
+        function updateUI(data, requestTime) {
             const src = data.source;
-            const now = Date.now();
             
-            if (!isSwitchingSource || (now - lastSourceInteraction > 1500)) {
-                isSwitchingSource = false;
+            if (requestTime > lastSourceInteraction) {
                 document.querySelectorAll('.segment-btn').forEach(btn => {
                     btn.classList.toggle('active', btn.getAttribute('data-source') === src);
                 });
@@ -829,22 +828,31 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             document.getElementById('modes-panel').style.opacity = isSound ? '1' : '0.4';
 
             document.getElementById('info-source').innerText = src === 'Sound' ? 'Sound Reactive' : 'Wi-Fi (diyHue)';
-            document.getElementById('info-mode').innerText = data.modeName;
             
-            if (!isDraggingBrightness && (now - lastBrightnessInteraction > 1000)) {
+            if (requestTime > lastModeInteraction) {
+                activeMode = data.mode;
+                document.getElementById('info-mode').innerText = data.modeName;
+                document.querySelectorAll('.mode-card').forEach((card, idx) => {
+                    card.classList.toggle('active', idx === activeMode);
+                });
+            }
+            
+            if (!isDraggingBrightness && (requestTime > lastBrightnessInteraction)) {
                 const bPct = Math.round((data.brightness * 100) / 255);
                 document.getElementById('info-brightness').innerText = `${bPct}%`;
                 document.getElementById('brightness-val').innerText = `${bPct}%`;
                 document.getElementById('brightness').value = data.brightness;
             }
 
-            if (!isDraggingGain && (now - lastGainInteraction > 1000)) {
+            if (!isDraggingGain && (requestTime > lastGainInteraction)) {
                 document.getElementById('info-gain').innerText = `${data.gain.toFixed(1)}x`;
                 document.getElementById('gain-val').innerText = `${data.gain.toFixed(1)}x`;
                 document.getElementById('gain').value = data.gain;
             }
 
-            document.getElementById('auto-cycle').checked = data.autoCycle;
+            if (requestTime > lastAutoCycleInteraction) {
+                document.getElementById('auto-cycle').checked = data.autoCycle;
+            }
 
             const scaledVol = scaleVolume(data.volume);
             document.getElementById('volume-bar').style.width = `${scaledVol}%`;
@@ -854,11 +862,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 modesList = data.modes;
                 buildModeCards(data.modes);
             }
-
-            activeMode = data.mode;
-            document.querySelectorAll('.mode-card').forEach((card, idx) => {
-                card.classList.toggle('active', idx === activeMode);
-            });
         }
 
         const MODE_ICONS = [
@@ -921,11 +924,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             }
         }
 
-        let isSwitchingSource = false;
         let lastSourceInteraction = 0;
 
         function setSource(source) {
-            isSwitchingSource = true;
             lastSourceInteraction = Date.now();
             
             document.querySelectorAll('.segment-btn').forEach(btn => {
@@ -935,7 +936,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             postSettings({ source });
         }
 
+        let lastModeInteraction = 0;
         function setMode(idx) {
+            lastModeInteraction = Date.now();
             postSettings({ mode: idx });
         }
 
@@ -946,6 +949,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             isDraggingBrightness = true;
             const pct = Math.round((value * 100) / 255);
             document.getElementById('brightness-val').innerText = `${pct}%`;
+            document.getElementById('info-brightness').innerText = `${pct}%`;
         }
         
         function onBrightnessChange(value) {
@@ -959,7 +963,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         
         function onGainInput(value) {
             isDraggingGain = true;
-            document.getElementById('gain-val').innerText = `${parseFloat(value).toFixed(1)}x`;
+            const valNum = parseFloat(value).toFixed(1);
+            document.getElementById('gain-val').innerText = `${valNum}x`;
+            document.getElementById('info-gain').innerText = `${valNum}x`;
         }
         
         function onGainChange(value) {
@@ -968,7 +974,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             postSettings({ gain: parseFloat(value) });
         }
 
+        let lastAutoCycleInteraction = 0;
+
         function toggleAutoCycle(enabled) {
+            lastAutoCycleInteraction = Date.now();
             postSettings({ autoCycle: enabled });
         }
 
