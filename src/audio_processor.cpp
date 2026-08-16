@@ -7,7 +7,7 @@ static float audioBuffer[I2S_BUFFER_SIZE];
 static volatile float volumeEnvelope = 0.0f;
 static volatile float peakAmplitude = 0.0f;
 static volatile bool newBufferReady = false;
-static volatile float audioGain = 1.7f;
+static volatile float audioGain = 0.7f;
 
 static TaskHandle_t audioTaskHandle = NULL;
 

@@ -129,7 +129,14 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             display: flex;
             flex-direction: column;
             gap: 20px;
+            margin-top: 110px;
             animation: fadeIn 0.8s ease-out;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin-top: 190px;
+            }
         }
 
         @keyframes fadeIn {
@@ -230,56 +237,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             }
         }
 
-        .volume-card {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            min-height: 140px;
-        }
 
-        .volume-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .volume-title {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .volume-value {
-            font-size: 2.5rem;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            color: var(--text-main);
-            background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .visualizer-container {
-            width: 100%;
-            height: 16px;
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 50px;
-            overflow: hidden;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            margin-top: 15px;
-            position: relative;
-        }
-
-        .visualizer-bar {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 50%, var(--accent-pink) 100%);
-            border-radius: 50px;
-            box-shadow: 0 0 15px rgba(139, 92, 246, 0.5);
-            transition: width 0.1s cubic-bezier(0.1, 0.8, 0.2, 1);
-        }
 
         .controls-section {
             display: flex;
@@ -547,42 +505,224 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             font-size: 0.8rem;
             color: var(--text-muted);
         }
+
+        .sticky-header {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 40px);
+            max-width: 900px;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(11, 15, 25, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 14px 24px;
+            box-shadow: var(--card-shadow);
+            gap: 20px;
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 140px;
+        }
+
+        .header-left .brand {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .header-left .brand svg {
+            color: var(--accent-primary);
+        }
+
+        .header-left .brand .title {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-left .status-badge {
+            background: none;
+            border: none;
+            padding: 0;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .header-middle {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 180px;
+        }
+
+        .header-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .level-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-middle .visualizer-container {
+            flex: 1;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 50px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        .header-middle .visualizer-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 50%, var(--accent-pink) 100%);
+            border-radius: 50px;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+            transition: width 0.1s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .header-middle .volume-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-main);
+            min-width: 36px;
+            text-align: right;
+            line-height: 1;
+        }
+
+        .header-right {
+            flex: 1.5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 8px 16px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .status-item .label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-item .val {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 110px;
+        }
+
+        @media (max-width: 768px) {
+            .sticky-header {
+                flex-direction: column;
+                align-items: stretch;
+                top: 10px;
+                width: calc(100% - 20px);
+                padding: 12px 16px;
+                gap: 10px;
+                border-radius: 16px;
+            }
+
+            .header-left {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                min-width: unset;
+            }
+
+            .header-middle {
+                min-width: unset;
+            }
+
+            .header-right {
+                padding: 6px 12px;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header class="card">
+    <header class="sticky-header">
+        <div class="header-left">
             <div class="brand">
-                <h1>
-                    <svg style="width:28px;height:28px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                    AURORA
-                </h1>
-                <p>Wireless LED Matrix Controller</p>
+                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                <span class="title">AURORA</span>
             </div>
             <div class="status-badge">
                 <span class="status-dot" id="status-dot"></span>
                 <span id="status-text">Connected</span>
             </div>
-        </header>
+        </div>
 
-        <div class="dashboard-grid">
-            <div class="card volume-card">
-                <div class="volume-header">
-                    <span class="volume-title">Input Level</span>
-                    <span id="db-label" class="volume-value">0</span>
-                </div>
+        <div class="header-middle">
+            <span class="header-label">Input Level</span>
+            <div class="level-wrapper">
                 <div class="visualizer-container">
                     <div class="visualizer-bar" id="volume-bar"></div>
                 </div>
-            </div>
-
-            <div class="card" style="display:flex; flex-direction:column; justify-content:center; gap: 8px;">
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Source:</span><span id="info-source" style="font-weight:600;">Sound</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Active Mode:</span><span id="info-mode" style="font-weight:600;">White Waveform</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Brightness:</span><span id="info-brightness" style="font-weight:600;">8%</span></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted); font-size:0.9rem;">Mic Gain:</span><span id="info-gain" style="font-weight:600;">1.7x</span></div>
+                <span id="db-label" class="volume-value">0</span>
             </div>
         </div>
+
+        <div class="header-right">
+            <div class="status-item">
+                <span class="label">Source</span>
+                <span id="info-source" class="val">Sound</span>
+            </div>
+            <div class="status-item">
+                <span class="label">Active Mode</span>
+                <span id="info-mode" class="val">White Waveform</span>
+            </div>
+            <div class="status-item">
+                <span class="label">Brightness</span>
+                <span id="info-brightness" class="val">8%</span>
+            </div>
+            <div class="status-item">
+                <span class="label">Mic Gain</span>
+                <span id="info-gain" class="val">0.7x</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
 
         <div class="card controls-section">
             <div class="control-row">
@@ -593,26 +733,29 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div style="display:flex; flex-direction:column; gap: 20px;">
                 <div class="control-row">
-                    <div class="control-label">
-                        Brightness
-                        <span id="brightness-val" class="control-value">8%</span>
+                    <div class="control-label">Brightness</div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <input type="range" id="brightness" min="0" max="255" value="20" oninput="onBrightnessInput(this.value)" onchange="onBrightnessChange(this.value)" style="flex: 1;">
+                        <span id="brightness-val" class="control-value" style="min-width: 48px; text-align: right;">8%</span>
                     </div>
-                    <input type="range" id="brightness" min="0" max="255" value="20" oninput="updateBrightness(this.value)">
                 </div>
 
                 <div class="control-row" id="gain-container">
-                    <div class="control-label">
-                        Microphone Gain
-                        <span id="gain-val" class="control-value">1.7x</span>
+                    <div class="control-label">Mic Gain</div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <input type="range" id="gain" min="0.1" max="2.0" step="0.1" value="0.7" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
+                        <span id="gain-val" class="control-value" style="min-width: 48px; text-align: right;">0.7x</span>
                     </div>
-                    <input type="range" id="gain" min="0.1" max="2.0" step="0.1" value="1.7" oninput="updateGain(parseFloat(this.value))">
                 </div>
             </div>
 
             <div class="switch-container" id="autocycle-container">
-                <span class="switch-title">Auto-Cycle Modes (5s interval)</span>
+                <div>
+                    <span class="switch-title">Auto-Cycle Modes</span>
+                    <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">(5s interval)</span>
+                </div>
                 <label class="switch">
                     <input type="checkbox" id="auto-cycle" onchange="toggleAutoCycle(this.checked)">
                     <span class="slider"></span>
@@ -669,9 +812,14 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
         function updateUI(data) {
             const src = data.source;
-            document.querySelectorAll('.segment-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-source') === src);
-            });
+            const now = Date.now();
+            
+            if (!isSwitchingSource || (now - lastSourceInteraction > 1500)) {
+                isSwitchingSource = false;
+                document.querySelectorAll('.segment-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.getAttribute('data-source') === src);
+                });
+            }
 
             const isSound = (src === 'Sound');
             document.getElementById('gain-container').style.opacity = isSound ? '1' : '0.4';
@@ -683,14 +831,18 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             document.getElementById('info-source').innerText = src === 'Sound' ? 'Sound Reactive' : 'Wi-Fi (diyHue)';
             document.getElementById('info-mode').innerText = data.modeName;
             
-            const bPct = Math.round((data.brightness * 100) / 255);
-            document.getElementById('info-brightness').innerText = `${bPct}%`;
-            document.getElementById('brightness-val').innerText = `${bPct}%`;
-            document.getElementById('brightness').value = data.brightness;
+            if (!isDraggingBrightness && (now - lastBrightnessInteraction > 1000)) {
+                const bPct = Math.round((data.brightness * 100) / 255);
+                document.getElementById('info-brightness').innerText = `${bPct}%`;
+                document.getElementById('brightness-val').innerText = `${bPct}%`;
+                document.getElementById('brightness').value = data.brightness;
+            }
 
-            document.getElementById('info-gain').innerText = `${data.gain.toFixed(1)}x`;
-            document.getElementById('gain-val').innerText = `${data.gain.toFixed(1)}x`;
-            document.getElementById('gain').value = data.gain;
+            if (!isDraggingGain && (now - lastGainInteraction > 1000)) {
+                document.getElementById('info-gain').innerText = `${data.gain.toFixed(1)}x`;
+                document.getElementById('gain-val').innerText = `${data.gain.toFixed(1)}x`;
+                document.getElementById('gain').value = data.gain;
+            }
 
             document.getElementById('auto-cycle').checked = data.autoCycle;
 
@@ -769,7 +921,17 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             }
         }
 
+        let isSwitchingSource = false;
+        let lastSourceInteraction = 0;
+
         function setSource(source) {
+            isSwitchingSource = true;
+            lastSourceInteraction = Date.now();
+            
+            document.querySelectorAll('.segment-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-source') === source);
+            });
+            
             postSettings({ source });
         }
 
@@ -777,26 +939,33 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             postSettings({ mode: idx });
         }
 
-        // Debounce sliders to prevent overloading ESP32 WebServer
-        let brightnessTimeout = null;
-        function updateBrightness(value) {
+        let isDraggingBrightness = false;
+        let lastBrightnessInteraction = 0;
+        
+        function onBrightnessInput(value) {
+            isDraggingBrightness = true;
             const pct = Math.round((value * 100) / 255);
             document.getElementById('brightness-val').innerText = `${pct}%`;
-            
-            clearTimeout(brightnessTimeout);
-            brightnessTimeout = setTimeout(() => {
-                postSettings({ brightness: parseInt(value) });
-            }, 50);
+        }
+        
+        function onBrightnessChange(value) {
+            isDraggingBrightness = false;
+            lastBrightnessInteraction = Date.now();
+            postSettings({ brightness: parseInt(value) });
         }
 
-        let gainTimeout = null;
-        function updateGain(value) {
-            document.getElementById('gain-val').innerText = `${value.toFixed(1)}x`;
-            
-            clearTimeout(gainTimeout);
-            gainTimeout = setTimeout(() => {
-                postSettings({ gain: parseFloat(value) });
-            }, 50);
+        let isDraggingGain = false;
+        let lastGainInteraction = 0;
+        
+        function onGainInput(value) {
+            isDraggingGain = true;
+            document.getElementById('gain-val').innerText = `${parseFloat(value).toFixed(1)}x`;
+        }
+        
+        function onGainChange(value) {
+            isDraggingGain = false;
+            lastGainInteraction = Date.now();
+            postSettings({ gain: parseFloat(value) });
         }
 
         function toggleAutoCycle(enabled) {
@@ -972,17 +1141,32 @@ void init() {
         
         Serial.printf("[WebManager] diyHue State update: %s\n", body.c_str());
         
+        bool changed = false;
+        
         if (doc.containsKey("on")) {
-            lightState.on = doc["on"];
+            bool val = doc["on"];
+            if (val != lightState.on) {
+                lightState.on = val;
+                changed = true;
+            }
         }
         if (doc.containsKey("bri")) {
-            lightState.bri = doc["bri"];
+            uint8_t val = doc["bri"];
+            if (val != lightState.bri) {
+                lightState.bri = val;
+                changed = true;
+            }
         }
         
         if (doc.containsKey("xy")) {
-            lightState.x = doc["xy"][0];
-            lightState.y = doc["xy"][1];
-            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+            float valX = doc["xy"][0];
+            float valY = doc["xy"][1];
+            if (valX != lightState.x || valY != lightState.y) {
+                lightState.x = valX;
+                lightState.y = valY;
+                convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+                changed = true;
+            }
         } else if (doc.containsKey("hue") && doc.containsKey("sat")) {
             uint16_t h = doc["hue"];
             uint8_t s = doc["sat"];
@@ -990,22 +1174,41 @@ void init() {
             CHSV hsv(fastled_hue, s, lightState.bri);
             CRGB rgb;
             hsv2rgb_rainbow(hsv, rgb);
-            lightState.r = rgb.r;
-            lightState.g = rgb.g;
-            lightState.b = rgb.b;
+            if (rgb.r != lightState.r || rgb.g != lightState.g || rgb.b != lightState.b) {
+                lightState.r = rgb.r;
+                lightState.g = rgb.g;
+                lightState.b = rgb.b;
+                changed = true;
+            }
         } else if (doc.containsKey("ct")) {
             uint16_t ct = doc["ct"];
             CRGB rgb = convertCtToRgb(ct);
-            lightState.r = (rgb.r * lightState.bri) / 255;
-            lightState.g = (rgb.g * lightState.bri) / 255;
-            lightState.b = (rgb.b * lightState.bri) / 255;
+            uint8_t r_target = (rgb.r * lightState.bri) / 255;
+            uint8_t g_target = (rgb.g * lightState.bri) / 255;
+            uint8_t b_target = (rgb.b * lightState.bri) / 255;
+            if (r_target != lightState.r || g_target != lightState.g || b_target != lightState.b) {
+                lightState.r = r_target;
+                lightState.g = g_target;
+                lightState.b = b_target;
+                changed = true;
+            }
         } else {
-            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+            uint8_t r_target, g_target, b_target;
+            convertXyToRgb(lightState.x, lightState.y, lightState.bri, r_target, g_target, b_target);
+            if (r_target != lightState.r || g_target != lightState.g || b_target != lightState.b) {
+                lightState.r = r_target;
+                lightState.g = g_target;
+                lightState.b = b_target;
+                changed = true;
+            }
         }
         
-        Serial.printf("[WebManager] diyHue Parsed RGB color: R=%d, G=%d, B=%d\n", lightState.r, lightState.g, lightState.b);
+        Serial.printf("[WebManager] diyHue Parsed RGB color: R=%d, G=%d, B=%d (changed: %d)\n", 
+                      lightState.r, lightState.g, lightState.b, (int)changed);
         
-        newCommandReceived = true;
+        if (changed) {
+            newCommandReceived = true;
+        }
         server.send(200, "application/json", "{\"status\":\"success\"}");
         pushStatusToRemote();
     };

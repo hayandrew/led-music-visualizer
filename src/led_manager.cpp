@@ -2,6 +2,7 @@
 #include "project_config.h"
 #include "visualizers.h"
 #include <FastLED.h>
+#include <WiFi.h>
 
 CRGB leds[NUM_LEDS];
 static SourceMode currentSource = SOURCE_SOUND;
@@ -72,6 +73,12 @@ void update() {
                 FastLED.clear();
                 break;
         }
+    }
+    
+    // Add a dim red status indicator dot in the bottom-right corner when disconnected from Wi-Fi
+    if (WiFi.status() != WL_CONNECTED) {
+        uint16_t dotIdx = getLEDIndex(MATRIX_WIDTH - 1, 0);
+        leds[dotIdx] = CRGB(32, 0, 0);
     }
     
     FastLED.show();

@@ -60,6 +60,7 @@ void setup() {
 
   // Configure static IP to speed up connection and match reference setup
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   IPAddress local_IP(192, 168, 68, 50);
   #if defined(DEVICE_IP)
     if (!local_IP.fromString(DEVICE_IP)) {
@@ -233,4 +234,29 @@ void loop() {
 
   // Yield to keep the Wi-Fi/IP stack healthy
   delay(10);
+
+  // 5. Monitor Wi-Fi connection and reconnect non-blockingly if lost
+  static bool wasConnected = (WiFi.status() == WL_CONNECTED);
+  static unsigned long lastWiFiCheck = 0;
+  const unsigned long wifiCheckInterval = 30000; // Check every 30 seconds
+
+  bool isConnected = (WiFi.status() == WL_CONNECTED);
+  
+  // Log state transitions
+  if (isConnected && !wasConnected) {
+    Serial.println("\n[WiFi] Reconnected successfully!");
+    Serial.print("[WiFi] IP Address: ");
+    Serial.println(WiFi.localIP());
+    wasConnected = true;
+  } else if (!isConnected && wasConnected) {
+    Serial.println("\n[WiFi] Connection lost!");
+    wasConnected = false;
+  }
+
+  // If disconnected, trigger a non-blocking begin() attempt periodically
+  if (!isConnected && (millis() - lastWiFiCheck >= wifiCheckInterval)) {
+    lastWiFiCheck = millis();
+    Serial.println("[WiFi] Connection lost or not established. Attempting to reconnect...");
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+  }
 }
