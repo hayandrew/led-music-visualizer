@@ -28,7 +28,7 @@ enum VisualizerMode {
 namespace LEDManager {
     // Get/Set current input source (Sound or WiFi)
     SourceMode getSource();
-    void setSource(SourceMode source);
+    void setSource(SourceMode source, bool saveToPrefs = true);
     const char* getSourceName(SourceMode source);
     // Initialize the FastLED setup, grid dimensions, and safe brightness level
     void init();
@@ -37,10 +37,10 @@ namespace LEDManager {
     void update();
 
     // Set a specific animation mode
-    void setMode(VisualizerMode mode);
+    void setMode(VisualizerMode mode, bool saveToPrefs = true);
 
     // Switch to the next available animation mode
-    void nextMode();
+    void nextMode(bool saveToPrefs = true);
 
     // Get the name of the active mode for debug logging and OLED display
     const char* getModeName(VisualizerMode mode);
@@ -49,13 +49,13 @@ namespace LEDManager {
     VisualizerMode getActiveMode();
 
     // Set global brightness (0-255)
-    void setBrightness(uint8_t brightness);
+    void setBrightness(uint8_t brightness, bool saveToPrefs = true);
 
     // Get current global brightness
     uint8_t getBrightness();
 
     // Set auto-cycle enabled/disabled
-    void setAutoCycle(bool enabled);
+    void setAutoCycle(bool enabled, bool saveToPrefs = true);
 
     // Get auto-cycle status
     bool getAutoCycle();

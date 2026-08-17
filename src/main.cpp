@@ -6,6 +6,7 @@
 #include "audio_processor.h"
 #include "web_manager.h"
 #include "visualizers.h"
+#include "settings_manager.h"
 
 void drawCenteredThreeDots(unsigned long ms) {
   FastLED.clear();
@@ -120,7 +121,7 @@ void setup() {
     FastLED.clear();
     FastLED.show();
     // Then autocycle the visualizations every 10 seconds.
-    LEDManager::setAutoCycle(true);
+    LEDManager::setAutoCycle(true, false);
   }
 
   // Set up OTA port (default is 3232, but standard is fine)
@@ -168,6 +169,9 @@ void setup() {
   // Initialize I2S Audio Processor
   AudioProcessor::init();
 
+  // Initialize Settings Manager to load and apply NVS settings
+  SettingsManager::init();
+
   // Initialize Web Manager (Web UI & diyHue API)
   WebManager::init();
 
@@ -204,7 +208,7 @@ void loop() {
 
   if (LEDManager::getSource() == SOURCE_SOUND && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
     lastModeSwitch = millis();
-    LEDManager::nextMode();
+    LEDManager::nextMode(false);
   }
 
   // 3. Handle Serial commands to switch modes manually (if source is Sound)

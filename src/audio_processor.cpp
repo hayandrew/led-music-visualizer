@@ -1,5 +1,6 @@
 #include "audio_processor.h"
 #include "project_config.h"
+#include "settings_manager.h"
 #include "driver/i2s.h"
 #include "arduinoFFT.h"
 
@@ -265,10 +266,13 @@ void runFFT() {
     }
 }
 
-void setGain(float gain) {
+void setGain(float gain, bool saveToPrefs) {
     if (gain < 0.2f) gain = 0.2f;
     if (gain > 10.0f) gain = 10.0f;
     audioGain = gain;
+    if (saveToPrefs) {
+        SettingsManager::saveGain(audioGain);
+    }
 }
 
 float getGain() {

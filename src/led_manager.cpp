@@ -2,6 +2,7 @@
 #include "project_config.h"
 #include "visualizers.h"
 #include "web_manager.h"
+#include "settings_manager.h"
 #include <FastLED.h>
 #include <WiFi.h>
 
@@ -85,11 +86,14 @@ void update() {
     FastLED.show();
 }
 
-void setMode(VisualizerMode mode) {
+void setMode(VisualizerMode mode, bool saveToPrefs) {
     if (mode < MODE_COUNT) {
         currentMode = mode;
         FastLED.clear();
         Serial.printf("[LED] Mode changed to: %s\n", getModeName(currentMode));
+        if (saveToPrefs) {
+            SettingsManager::saveMode(currentMode);
+        }
     }
 }
 
@@ -97,13 +101,16 @@ SourceMode getSource() {
     return currentSource;
 }
 
-void setSource(SourceMode source) {
+void setSource(SourceMode source, bool saveToPrefs) {
     bool changed = (currentSource != source);
     currentSource = source;
     FastLED.clear();
     Serial.printf("[LED] Source changed to: %s\n", getSourceName(currentSource));
     if (changed && source == SOURCE_WIFI) {
         WebManager::syncStateWithDiyHue();
+    }
+    if (saveToPrefs) {
+        SettingsManager::saveSource(currentSource);
     }
 }
 
@@ -115,12 +122,12 @@ const char* getSourceName(SourceMode source) {
     }
 }
 
-void nextMode() {
+void nextMode(bool saveToPrefs) {
     uint8_t next = (uint8_t)currentMode + 1;
     if (next >= MODE_COUNT) {
         next = 0;
     }
-    setMode((VisualizerMode)next);
+    setMode((VisualizerMode)next, saveToPrefs);
 }
 
 const char* getModeName(VisualizerMode mode) {
@@ -146,16 +153,22 @@ VisualizerMode getActiveMode() {
     return currentMode;
 }
 
-void setBrightness(uint8_t brightness) {
+void setBrightness(uint8_t brightness, bool saveToPrefs) {
     FastLED.setBrightness(brightness);
+    if (saveToPrefs) {
+        SettingsManager::saveBrightness(brightness);
+    }
 }
 
 uint8_t getBrightness() {
     return FastLED.getBrightness();
 }
 
-void setAutoCycle(bool enabled) {
+void setAutoCycle(bool enabled, bool saveToPrefs) {
     autoCycleEnabled = enabled;
+    if (saveToPrefs) {
+        SettingsManager::saveAutoCycle(autoCycleEnabled);
+    }
 }
 
 bool getAutoCycle() {

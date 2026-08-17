@@ -32,7 +32,7 @@ namespace AudioProcessor {
     void runFFT();
 
     // Set the gain multiplier for incoming audio
-    void setGain(float gain);
+    void setGain(float gain, bool saveToPrefs = true);
 
     // Get the current gain multiplier
     float getGain();
