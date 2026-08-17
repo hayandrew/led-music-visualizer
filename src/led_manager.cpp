@@ -1,6 +1,7 @@
 #include "led_manager.h"
 #include "project_config.h"
 #include "visualizers.h"
+#include "web_manager.h"
 #include <FastLED.h>
 #include <WiFi.h>
 
@@ -97,9 +98,13 @@ SourceMode getSource() {
 }
 
 void setSource(SourceMode source) {
+    bool changed = (currentSource != source);
     currentSource = source;
     FastLED.clear();
     Serial.printf("[LED] Source changed to: %s\n", getSourceName(currentSource));
+    if (changed && source == SOURCE_WIFI) {
+        WebManager::syncStateWithDiyHue();
+    }
 }
 
 const char* getSourceName(SourceMode source) {

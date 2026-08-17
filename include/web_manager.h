@@ -19,6 +19,9 @@ namespace WebManager {
 
     // Push the current visualizer configuration/status to the C3 remote control
     void pushStatusToRemote();
+
+    // Pull current state from diyHue bridge to sync settings
+    void syncStateWithDiyHue();
 }
 
 #endif // WEB_MANAGER_H

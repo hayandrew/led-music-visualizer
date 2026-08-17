@@ -4,9 +4,9 @@
 #include "audio_processor.h"
 #include <WiFi.h>
 #include <WebServer.h>
+#include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <FastLED.h>
-#include <HTTPClient.h>
 
 namespace WebManager {
 
@@ -23,6 +23,7 @@ struct LightState {
 static LightState lightState;
 static WebServer server(80);
 static bool newCommandReceived = false;
+static IPAddress diyHueBridgeIp;
 
 // Color space conversion helper functions
 static void convertXyToRgb(float x, float y, uint8_t bri, uint8_t& r_out, uint8_t& g_out, uint8_t& b_out) {
@@ -1107,6 +1108,8 @@ void init() {
 
     // -- diyHue Discovery Endpoint --
     server.on("/detect", HTTP_GET, []() {
+        diyHueBridgeIp = server.client().remoteIP();
+        Serial.printf("[WebManager] Captured diyHue bridge IP: %s\n", diyHueBridgeIp.toString().c_str());
         DynamicJsonDocument doc(512);
         doc["name"] = "ESP32-C3 LED Matrix";
         doc["protocol"] = "native_single";
@@ -1123,6 +1126,7 @@ void init() {
     
     // -- diyHue State Query Endpoint --
     server.on("/state", HTTP_GET, []() {
+        diyHueBridgeIp = server.client().remoteIP();
         DynamicJsonDocument doc(512);
         doc["on"] = lightState.on;
         doc["bri"] = lightState.bri;
@@ -1138,6 +1142,7 @@ void init() {
     
     // -- diyHue State Control Handlers --
     auto handlePutState = []() {
+        diyHueBridgeIp = server.client().remoteIP();
         String body = server.arg("plain");
         DynamicJsonDocument doc(1024);
         DeserializationError error = deserializeJson(doc, body);
@@ -1281,6 +1286,71 @@ void pushStatusToRemote() {
             free(queueMsg);
         }
     }
+}
+
+void syncStateWithDiyHue() {
+    if (diyHueBridgeIp == INADDR_NONE || diyHueBridgeIp == IPAddress(0, 0, 0, 0)) {
+        Serial.println("[WebManager] diyHue bridge IP not known yet. Cannot pull state.");
+        return;
+    }
+    
+    Serial.printf("[WebManager] Requesting state from diyHue bridge: %s...\n", diyHueBridgeIp.toString().c_str());
+    
+    HTTPClient http;
+    String url = "http://" + diyHueBridgeIp.toString() + "/api/diyhue/lights";
+    http.setTimeout(1500); // 1.5s timeout
+    http.begin(url);
+    
+    int httpCode = http.GET();
+    if (httpCode == HTTP_CODE_OK) {
+        String payload = http.getString();
+        DynamicJsonDocument doc(8192); // Lights list can be large, allocate enough memory
+        DeserializationError error = deserializeJson(doc, payload);
+        if (!error) {
+            JsonObject root = doc.as<JsonObject>();
+            String myMac = WiFi.macAddress();
+            myMac.replace(":", "");
+            myMac.toLowerCase();
+            
+            bool found = false;
+            for (JsonPair kv : root) {
+                JsonObject light = kv.value().as<JsonObject>();
+                if (light.containsKey("uniqueid")) {
+                    String uid = light["uniqueid"].as<String>();
+                    uid.replace(":", "");
+                    uid.toLowerCase();
+                    if (uid.indexOf(myMac) >= 0) {
+                        // Found our light!
+                        JsonObject state = light["state"].as<JsonObject>();
+                        if (state.containsKey("on")) {
+                            lightState.on = state["on"];
+                        }
+                        if (state.containsKey("bri")) {
+                            lightState.bri = state["bri"];
+                        }
+                        if (state.containsKey("xy")) {
+                            lightState.x = state["xy"][0];
+                            lightState.y = state["xy"][1];
+                            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
+                        }
+                        Serial.printf("[WebManager] Synced state from diyHue: On=%d, Bri=%d, R=%d, G=%d, B=%d\n",
+                                      lightState.on, lightState.bri, lightState.r, lightState.g, lightState.b);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if (!found) {
+                Serial.println("[WebManager] My MAC not found in diyHue lights list.");
+            }
+        } else {
+            Serial.printf("[WebManager] Failed to parse diyHue lights JSON: %s\n", error.c_str());
+        }
+    } else {
+        Serial.printf("[WebManager] HTTP GET to diyHue failed, code: %d, error: %s\n", 
+                      httpCode, http.errorToString(httpCode).c_str());
+    }
+    http.end();
 }
 
 } // namespace WebManager
