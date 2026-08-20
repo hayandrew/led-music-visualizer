@@ -21,6 +21,7 @@ struct LightState {
 };
 
 static LightState lightState;
+static bool systemOn = true;
 static WebServer server(80);
 static bool newCommandReceived = false;
 static IPAddress diyHueBridgeIp;
@@ -1129,7 +1130,7 @@ void init() {
         doc["brightness"] = LEDManager::getBrightness();
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
-        doc["on"] = lightState.on;
+        doc["on"] = systemOn;
         doc["volume"] = AudioProcessor::getVolumeEnvelope();
         
         JsonArray modes = doc.createNestedArray("modes");
@@ -1155,10 +1156,7 @@ void init() {
 
         if (doc.containsKey("on")) {
             bool onVal = doc["on"];
-            if (onVal != lightState.on) {
-                lightState.on = onVal;
-                newCommandReceived = true;
-            }
+            setOn(onVal);
         }
         if (doc.containsKey("source")) {
             String srcStr = doc["source"];
@@ -1332,14 +1330,15 @@ void update() {
 }
 
 bool isOn() {
-    return lightState.on;
+    return systemOn;
 }
 
 void setOn(bool on) {
-    if (lightState.on != on) {
-        lightState.on = on;
-        newCommandReceived = true;
-    }
+    systemOn = on;
+}
+
+bool isDiyHueOn() {
+    return lightState.on;
 }
 
 void getRgbColor(uint8_t& r, uint8_t& g, uint8_t& b) {

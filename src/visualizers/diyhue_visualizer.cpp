@@ -4,7 +4,7 @@
 #include <FastLED.h>
 
 void drawDiyHueColor() {
-    if (WebManager::isOn()) {
+    if (WebManager::isDiyHueOn()) {
         uint8_t r, g, b;
         WebManager::getRgbColor(r, g, b);
         fill_solid(leds, NUM_LEDS, CRGB(r, g, b));

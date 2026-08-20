@@ -13,6 +13,7 @@ namespace WebManager {
     // -- diyHue Compatibility Interfaces --
     bool isOn();
     void setOn(bool on);
+    bool isDiyHueOn();
     void getRgbColor(uint8_t& r, uint8_t& g, uint8_t& b);
     uint8_t getBrightness();
     bool hasNewCommand();
