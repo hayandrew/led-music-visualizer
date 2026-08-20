@@ -652,6 +652,55 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             max-width: 110px;
         }
 
+        .power-btn {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+            padding: 0;
+            outline: none;
+        }
+        
+        .power-btn:hover {
+            transform: scale(1.1);
+            background: rgba(239, 68, 68, 0.25);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+        
+        .power-btn.on {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+
+        .power-btn.on:hover {
+            background: rgba(16, 185, 129, 0.25);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+
+        body.system-off .container {
+            opacity: 0.25;
+            pointer-events: none;
+            filter: grayscale(0.5) blur(3px);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        body.system-off .header-middle,
+        body.system-off .header-right {
+            opacity: 0.3;
+            pointer-events: none;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
         @media (max-width: 768px) {
             .sticky-header {
                 flex-direction: column;
@@ -683,9 +732,16 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <body>
     <header class="sticky-header">
         <div class="header-left">
-            <div class="brand">
-                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                <span class="title">AURORA</span>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="brand">
+                    <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                    <span class="title">AURORA</span>
+                </div>
+                <button id="power-button" class="power-btn" onclick="togglePowerState()" title="Toggle Power">
+                    <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>
+                    </svg>
+                </button>
             </div>
             <div class="status-badge">
                 <span class="status-dot" id="status-dot"></span>
@@ -855,6 +911,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 document.getElementById('auto-cycle').checked = data.autoCycle;
             }
 
+            if (requestTime > lastPowerInteraction) {
+                updatePowerUI(data.on);
+            }
+
             const scaledVol = scaleVolume(data.volume);
             document.getElementById('volume-bar').style.width = `${scaledVol}%`;
             document.getElementById('db-label').innerText = Math.round(data.volume);
@@ -926,6 +986,8 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         let lastSourceInteraction = 0;
+        let lastPowerInteraction = 0;
+        let isSystemOn = true;
 
         function setSource(source) {
             lastSourceInteraction = Date.now();
@@ -980,6 +1042,25 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         function toggleAutoCycle(enabled) {
             lastAutoCycleInteraction = Date.now();
             postSettings({ autoCycle: enabled });
+        }
+
+        function updatePowerUI(on) {
+            isSystemOn = on;
+            const btn = document.getElementById('power-button');
+            if (on) {
+                btn.classList.add('on');
+                document.body.classList.remove('system-off');
+            } else {
+                btn.classList.remove('on');
+                document.body.classList.add('system-off');
+            }
+        }
+        
+        function togglePowerState() {
+            const newState = !isSystemOn;
+            updatePowerUI(newState);
+            lastPowerInteraction = Date.now();
+            postSettings({ on: newState });
         }
 
         fetchStatus();
@@ -1048,6 +1129,7 @@ void init() {
         doc["brightness"] = LEDManager::getBrightness();
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
+        doc["on"] = lightState.on;
         doc["volume"] = AudioProcessor::getVolumeEnvelope();
         
         JsonArray modes = doc.createNestedArray("modes");
@@ -1071,6 +1153,13 @@ void init() {
             return;
         }
 
+        if (doc.containsKey("on")) {
+            bool onVal = doc["on"];
+            if (onVal != lightState.on) {
+                lightState.on = onVal;
+                newCommandReceived = true;
+            }
+        }
         if (doc.containsKey("source")) {
             String srcStr = doc["source"];
             if (srcStr == "Sound") {
@@ -1246,6 +1335,13 @@ bool isOn() {
     return lightState.on;
 }
 
+void setOn(bool on) {
+    if (lightState.on != on) {
+        lightState.on = on;
+        newCommandReceived = true;
+    }
+}
+
 void getRgbColor(uint8_t& r, uint8_t& g, uint8_t& b) {
     r = lightState.r;
     g = lightState.g;
@@ -1275,6 +1371,7 @@ void pushStatusToRemote() {
     doc["brightness"] = LEDManager::getBrightness();
     doc["gain"] = AudioProcessor::getGain();
     doc["autoCycle"] = LEDManager::getAutoCycle();
+    doc["on"] = lightState.on;
     
     String payload;
     serializeJson(doc, payload);

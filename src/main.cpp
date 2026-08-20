@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <ArduinoOTA.h>
+#include <esp_wifi.h>
+#include <esp_sleep.h>
 #include "project_config.h"
 #include "led_manager.h"
 #include "audio_processor.h"
@@ -175,6 +177,13 @@ void setup() {
   // Initialize Web Manager (Web UI & diyHue API)
   WebManager::init();
 
+  // Initialize physical button (GPIO 9, BOOT button) with pullup
+  pinMode(9, INPUT_PULLUP);
+  // Configure GPIO 9 as a wakeup source from Light Sleep
+  gpio_wakeup_enable(GPIO_NUM_9, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  Serial.println("[System] GPIO Wakeup Configured on Pin 9 (BOOT button).");
+
   Serial.println("=== Setup Complete. Entering loop ===\n");
 }
 
@@ -186,7 +195,46 @@ void loop() {
   WebManager::update();
   if (WebManager::hasNewCommand()) {
       WebManager::clearNewCommand();
-      LEDManager::setSource(SOURCE_WIFI);
+      if (WebManager::isOn()) {
+          LEDManager::setSource(SOURCE_WIFI);
+      }
+  }
+
+  // 0. Check physical boot button (GPIO 9) to toggle power state
+  static unsigned long lastButtonPress = 0;
+  if (digitalRead(9) == LOW) {
+      if (millis() - lastButtonPress > 400) { // debounce
+          lastButtonPress = millis();
+          Serial.println("[System] Physical button pressed. Toggling power state...");
+          WebManager::setOn(!WebManager::isOn());
+      }
+  }
+
+  // Handle system power state transitions
+  static bool lastSystemState = true;
+  bool isSystemOn = WebManager::isOn();
+  if (isSystemOn != lastSystemState) {
+      lastSystemState = isSystemOn;
+      if (isSystemOn) {
+          Serial.println("[System] Waking up...");
+          esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+          AudioProcessor::resume();
+          FastLED.clear();
+          FastLED.show();
+      } else {
+          Serial.println("[System] Entering low power sleep mode...");
+          FastLED.clear();
+          FastLED.show();
+          AudioProcessor::pause();
+          esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+      }
+      WebManager::pushStatusToRemote();
+  }
+
+  // If system is OFF, bypass visualizer and FFT logic
+  if (!isSystemOn) {
+      delay(50); // Yield CPU to allow automatic Light Sleep
+      return;
   }
 
   // 1. Run FFT calculation if background I2S buffer is filled

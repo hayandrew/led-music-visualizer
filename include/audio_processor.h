@@ -36,6 +36,13 @@ namespace AudioProcessor {
 
     // Get the current gain multiplier
     float getGain();
+
+    // Pause audio capture and hardware clocks to prepare for sleep
+    void pause();
+
+    // Resume audio capture and hardware clocks after waking up
+    void resume();
 }
+
 
 #endif // AUDIO_PROCESSOR_H

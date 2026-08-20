@@ -9,6 +9,7 @@ static volatile float volumeEnvelope = 0.0f;
 static volatile float peakAmplitude = 0.0f;
 static volatile bool newBufferReady = false;
 static volatile float audioGain = 0.7f;
+static volatile bool captureEnabled = true;
 
 static TaskHandle_t audioTaskHandle = NULL;
 
@@ -32,12 +33,17 @@ void audioCaptureTask(void* parameter) {
     Serial.println("[Audio] Capture task started.");
 
     while (true) {
+        if (!captureEnabled) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+
         // Read from I2S DMA. This blocks until the buffer is full (about 16ms for 256 samples at 16kHz)
         esp_err_t result = i2s_read(I2S_NUM_0, 
                                     i2s_raw_samples, 
                                     sizeof(i2s_raw_samples), 
                                     &bytes_read, 
-                                    portMAX_DELAY);
+                                    pdMS_TO_TICKS(100));
         
         if (result == ESP_OK && bytes_read > 0) {
             uint16_t samples_count = bytes_read / sizeof(int32_t);
@@ -277,6 +283,30 @@ void setGain(float gain, bool saveToPrefs) {
 
 float getGain() {
     return audioGain;
+}
+
+void pause() {
+    captureEnabled = false;
+    // Wait for the DMA task to complete its current iteration and yield
+    delay(50);
+    i2s_stop(I2S_NUM_0);
+    // Zero out audio metrics
+    volumeEnvelope = 0.0f;
+    peakAmplitude = 0.0f;
+    for (int i = 0; i < 7; i++) {
+        frequencyBands[i] = 0.0f;
+    }
+    Serial.println("[Audio] Capture task paused and I2S stopped.");
+}
+
+void resume() {
+    esp_err_t err = i2s_start(I2S_NUM_0);
+    if (err == ESP_OK) {
+        captureEnabled = true;
+        Serial.println("[Audio] I2S started and capture task resumed.");
+    } else {
+        Serial.printf("[Audio] ERROR: Failed to resume I2S: %d\n", err);
+    }
 }
 
 } // namespace AudioProcessor
