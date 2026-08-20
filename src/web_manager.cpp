@@ -1370,7 +1370,7 @@ void pushStatusToRemote() {
     doc["brightness"] = LEDManager::getBrightness();
     doc["gain"] = AudioProcessor::getGain();
     doc["autoCycle"] = LEDManager::getAutoCycle();
-    doc["on"] = lightState.on;
+    doc["on"] = systemOn;
     
     String payload;
     serializeJson(doc, payload);
