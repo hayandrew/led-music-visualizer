@@ -36,11 +36,11 @@ if exists(env_file):
                     os.environ[key] = val
 
 # Inject env variables as C++ Preprocessor Macros
-for key in ["WIFI_SSID", "WIFI_PASS", "DEVICE_IP"]:
+for key in ["WIFI_SSID", "WIFI_PASS", "DEVICE_IP", "TIMEZONE_POSIX"]:
     if key in os.environ:
         env.Append(CPPDEFINES=[(key, env.StringifyMacro(os.environ[key]))])
     else:
-        if key != "DEVICE_IP":
+        if key not in ("DEVICE_IP", "TIMEZONE_POSIX"):
             print(f"--- load_env.py WARNING: {key} not found in environment or .env file ---")
 
 # Handle OTA specific environment updates
@@ -55,4 +55,6 @@ if env.get("UPLOAD_PROTOCOL") == "espota":
         local_ip = get_local_ip(target_ip)
         if local_ip != '0.0.0.0':
             print(f"--- load_env.py: Auto-detected host IP for OTA: {local_ip} ---")
-            env.Append(UPLOAD_FLAGS=["--host_ip", local_ip])
+            env.Append(UPLOAD_FLAGS=["--host_ip", local_ip, "--timeout", "30"])
+        else:
+            env.Append(UPLOAD_FLAGS=["--timeout", "30"])

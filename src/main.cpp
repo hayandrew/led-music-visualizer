@@ -3,12 +3,23 @@
 #include <ArduinoOTA.h>
 #include <esp_wifi.h>
 #include <esp_sleep.h>
+#include <time.h>
 #include "project_config.h"
 #include "led_manager.h"
 #include "audio_processor.h"
 #include "web_manager.h"
 #include "visualizers.h"
 #include "settings_manager.h"
+
+static bool ntpInitialized = false;
+
+void initTimeSync() {
+  if (!ntpInitialized) {
+    configTzTime(TIMEZONE_POSIX, NTP_SERVER_1, NTP_SERVER_2, NTP_SERVER_3);
+    ntpInitialized = true;
+    Serial.printf("[Time] NTP sync started (TZ: %s)\n", TIMEZONE_POSIX);
+  }
+}
 
 void drawCenteredThreeDots(unsigned long ms) {
   FastLED.clear();
@@ -113,6 +124,8 @@ void setup() {
     Serial.println("\n[WiFi] Connected successfully!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
+    esp_wifi_set_ps(WIFI_PS_NONE); // Low-latency Wi-Fi for responsive Web UI and reliable OTA while awake
+    initTimeSync();
     FastLED.clear();
     FastLED.show();
   } else {
@@ -132,6 +145,8 @@ void setup() {
 
   // Configure ArduinoOTA event callbacks
   ArduinoOTA.onStart([]() {
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    AudioProcessor::pause();
     String type;
     if (ArduinoOTA.getCommand() == U_FLASH) {
       type = "sketch";
@@ -150,8 +165,13 @@ void setup() {
   });
 
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
-    Serial.printf("[OTA] Progress: %u%%\r", (progress / (total / 100)));
-    drawCenteredThreeDots(millis());
+    static unsigned long lastOtaDraw = 0;
+    unsigned long now = millis();
+    if (now - lastOtaDraw >= 100) {
+      lastOtaDraw = now;
+      Serial.printf("[OTA] Progress: %u%%\r", (progress / (total / 100)));
+      drawCenteredThreeDots(now);
+    }
   });
 
   ArduinoOTA.onError([](ota_error_t error) {
@@ -161,6 +181,9 @@ void setup() {
     else if (error == OTA_CONNECT_ERROR) { Serial.println("Connect Failed"); }
     else if (error == OTA_RECEIVE_ERROR) { Serial.println("Receive Failed"); }
     else if (error == OTA_END_ERROR) { Serial.println("End Failed"); }
+    if (WebManager::isOn()) {
+      AudioProcessor::resume();
+    }
     FastLED.clear();
     FastLED.show();
   });
@@ -174,7 +197,7 @@ void setup() {
   // Initialize Settings Manager to load and apply NVS settings
   SettingsManager::init();
 
-  // Initialize Web Manager (Web UI & diyHue API)
+  // Initialize Web Manager (Web UI & REST API)
   WebManager::init();
 
   // Initialize physical button (GPIO 9, BOOT button) with pullup
@@ -193,12 +216,6 @@ void loop() {
 
   // Update Web Manager client requests
   WebManager::update();
-  if (WebManager::hasNewCommand()) {
-      WebManager::clearNewCommand();
-      if (WebManager::isOn()) {
-          LEDManager::setSource(SOURCE_WIFI);
-      }
-  }
 
   // 0. Check physical boot button (GPIO 9) to toggle power state
   static unsigned long lastButtonPress = 0;
@@ -217,7 +234,7 @@ void loop() {
       lastSystemState = isSystemOn;
       if (isSystemOn) {
           Serial.println("[System] Waking up...");
-          esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+          esp_wifi_set_ps(WIFI_PS_NONE);
           AudioProcessor::resume();
           FastLED.clear();
           FastLED.show();
@@ -243,7 +260,7 @@ void loop() {
     AudioProcessor::clearNewBufferFlag();
   }
 
-  // 2. Auto-cycle visualizer modes every 10 seconds (if enabled and source is Sound)
+  // 2. Auto-cycle visualizer modes every 10 seconds (if enabled)
   static unsigned long lastModeSwitch = millis();
   static VisualizerMode lastActiveMode = LEDManager::getActiveMode();
   VisualizerMode currentMode = LEDManager::getActiveMode();
@@ -254,18 +271,18 @@ void loop() {
     WebManager::pushStatusToRemote();
   }
 
-  if (LEDManager::getSource() == SOURCE_SOUND && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
+  if (!LEDManager::isDrawingMode() && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
     lastModeSwitch = millis();
     LEDManager::nextMode(false);
   }
 
-  // 3. Handle Serial commands to switch modes manually (if source is Sound)
+  // 3. Handle Serial commands to switch modes manually
   if (Serial.available()) {
     char c = Serial.read();
-    if ((c == 'n' || c == ' ') && LEDManager::getSource() == SOURCE_SOUND) {
+    if (c == 'n' || c == ' ') {
       LEDManager::nextMode();
       lastModeSwitch = millis();
-    } else if (c >= '0' && c <= '6') {
+    } else if (c >= '0' && c <= '9') {
       LEDManager::setMode((VisualizerMode)(c - '0'));
       lastModeSwitch = millis();
     }
@@ -299,6 +316,7 @@ void loop() {
     Serial.println("\n[WiFi] Reconnected successfully!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
+    initTimeSync();
     wasConnected = true;
   } else if (!isConnected && wasConnected) {
     Serial.println("\n[WiFi] Connection lost!");

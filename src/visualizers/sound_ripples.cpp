@@ -65,7 +65,8 @@ void drawSoundRipples() {
                     if (abs(dist - ripples[i].radius) < 0.8f) {
                         uint16_t idx = getLEDIndex(x, y);
                         uint8_t bri = (1.0f - abs(dist - ripples[i].radius)) * 255.0f * ripples[i].life;
-                        leds[idx] += CHSV(ripples[i].hue, 220, bri);
+                        uint8_t drawHue = LEDManager::isActiveFullColor() ? ripples[i].hue : LEDManager::getActiveHue();
+                        leds[idx] += CHSV(drawHue, 220, bri);
                     }
                 }
             }

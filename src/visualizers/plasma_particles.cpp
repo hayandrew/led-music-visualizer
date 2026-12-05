@@ -89,7 +89,8 @@ void drawAudioParticles() {
             if (px >= 0 && px < MATRIX_WIDTH && py >= 0 && py < MATRIX_HEIGHT) {
                 uint16_t idx = getLEDIndex(px, py);
                 uint8_t bri = (uint8_t)(particles[i].life * 255.0f);
-                leds[idx] = CHSV(particles[i].hue, 240, bri);
+                uint8_t drawHue = LEDManager::isActiveFullColor() ? particles[i].hue : LEDManager::getActiveHue();
+                leds[idx] = CHSV(drawHue, 240, bri);
             }
         }
     }

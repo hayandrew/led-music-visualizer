@@ -1,4 +1,5 @@
 #include "visualizers.h"
+#include "led_manager.h"
 #include "audio_processor.h"
 #include "project_config.h"
 #include <FastLED.h>
@@ -33,11 +34,13 @@ void drawLavaLamp() {
     blobs[3].x = 5.5f + cos(timeOffset * 1.0f) * 1.8f;
     blobs[3].y = 8.5f + cos(timeOffset * 1.3f) * 7.0f;
 
-    // Slow color shift
+    // Slow color shift (or locked to custom hue when Full Color is disabled)
     static float hueOffset = 0;
     hueOffset += 0.06f; // Increased color shift speed from 0.035f
-    uint8_t blobHue = (uint8_t)hueOffset;
-    uint8_t bgHue = (uint8_t)(hueOffset + 96); // Contrasting liquid background
+    bool fullColor = LEDManager::isActiveFullColor();
+    uint8_t customHue = LEDManager::getActiveHue();
+    uint8_t blobHue = fullColor ? (uint8_t)hueOffset : customHue;
+    uint8_t bgHue = fullColor ? (uint8_t)(hueOffset + 96) : customHue; // Contrasting liquid background in full color
 
     float* bands = AudioProcessor::getFrequencyBands();
     // Use the max of Sub-Bass (band 0) and Bass (band 1) to track the beat

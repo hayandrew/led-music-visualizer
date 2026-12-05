@@ -1,15 +1,28 @@
 #include "led_manager.h"
 #include "project_config.h"
 #include "visualizers.h"
-#include "web_manager.h"
 #include "settings_manager.h"
+#include "drawing_manager.h"
 #include <FastLED.h>
 #include <WiFi.h>
 
 CRGB leds[NUM_LEDS];
-static SourceMode currentSource = SOURCE_SOUND;
 static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
 static bool autoCycleEnabled = false;
+static bool drawingModeEnabled = false;
+static bool modeFullColor[MODE_COUNT];
+static uint8_t modeHue[MODE_COUNT];
+static bool colorConfigInitialized = false;
+
+static void ensureColorConfigInit() {
+    if (!colorConfigInitialized) {
+        for (int i = 0; i < MODE_COUNT; i++) {
+            modeFullColor[i] = true;
+            modeHue[i] = 160; // Default cool blue/cyan hue when single-hue mode is enabled
+        }
+        colorConfigInitialized = true;
+    }
+}
 
 // Serpentine Index Mapping
 uint16_t getLEDIndex(uint8_t x, uint8_t y) {
@@ -26,6 +39,7 @@ uint16_t getLEDIndex(uint8_t x, uint8_t y) {
 namespace LEDManager {
 
 void init() {
+    ensureColorConfigInit();
     // Initialize FastLED with GRB color order on LED_PIN
     FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, NUM_LEDS);
     
@@ -39,8 +53,8 @@ void init() {
 }
 
 void update() {
-    if (currentSource == SOURCE_WIFI) {
-        drawDiyHueColor();
+    if (drawingModeEnabled) {
+        DrawingManager::draw();
     } else {
         // Choose rendering function based on active mode
         switch (currentMode) {
@@ -71,6 +85,9 @@ void update() {
             case MODE_MARIO_RUN:
                 drawMarioRun();
                 break;
+            case MODE_CLOCK:
+                drawClock();
+                break;
             default:
                 FastLED.clear();
                 break;
@@ -88,37 +105,17 @@ void update() {
 
 void setMode(VisualizerMode mode, bool saveToPrefs) {
     if (mode < MODE_COUNT) {
+        bool wasDrawing = drawingModeEnabled;
+        drawingModeEnabled = false;
         currentMode = mode;
         FastLED.clear();
         Serial.printf("[LED] Mode changed to: %s\n", getModeName(currentMode));
         if (saveToPrefs) {
             SettingsManager::saveMode(currentMode);
+            if (wasDrawing) {
+                SettingsManager::saveDrawingMode(false);
+            }
         }
-    }
-}
-
-SourceMode getSource() {
-    return currentSource;
-}
-
-void setSource(SourceMode source, bool saveToPrefs) {
-    bool changed = (currentSource != source);
-    currentSource = source;
-    FastLED.clear();
-    Serial.printf("[LED] Source changed to: %s\n", getSourceName(currentSource));
-    if (changed && source == SOURCE_WIFI) {
-        WebManager::syncStateWithDiyHue();
-    }
-    if (saveToPrefs) {
-        SettingsManager::saveSource(currentSource);
-    }
-}
-
-const char* getSourceName(SourceMode source) {
-    switch (source) {
-        case SOURCE_SOUND: return "Sound";
-        case SOURCE_WIFI:  return "WiFi";
-        default:           return "Unknown";
     }
 }
 
@@ -141,6 +138,7 @@ const char* getModeName(VisualizerMode mode) {
         case MODE_SPECTRUM_LINEAR:    return "Linear Spectrum";
         case MODE_PULSING_TUNNEL:     return "Pulsing Tunnel";
         case MODE_MARIO_RUN:          return "Super Mario Run";
+        case MODE_CLOCK:              return "Clock";
         // case MODE_DIAGNOSTIC_HEART:   return "Diagnostic Heart";
         // case MODE_NOISE:              return "Ambient Noise";
         // case MODE_FIRE_PORTAL:        return "Fire Portal";
@@ -173,6 +171,67 @@ void setAutoCycle(bool enabled, bool saveToPrefs) {
 
 bool getAutoCycle() {
     return autoCycleEnabled;
+}
+
+bool isModeFullColor(VisualizerMode mode) {
+    ensureColorConfigInit();
+    if (mode < MODE_COUNT) {
+        return modeFullColor[mode];
+    }
+    return true;
+}
+
+void setModeFullColor(VisualizerMode mode, bool fullColor, bool saveToPrefs) {
+    ensureColorConfigInit();
+    if (mode < MODE_COUNT) {
+        modeFullColor[mode] = fullColor;
+        Serial.printf("[LED] Mode %s FullColor=%s\n", getModeName(mode), fullColor ? "ON" : "OFF");
+        if (saveToPrefs) {
+            SettingsManager::saveModeColorConfig(modeFullColor, modeHue, MODE_COUNT);
+        }
+    }
+}
+
+uint8_t getModeHue(VisualizerMode mode) {
+    ensureColorConfigInit();
+    if (mode < MODE_COUNT) {
+        return modeHue[mode];
+    }
+    return 160;
+}
+
+void setModeHue(VisualizerMode mode, uint8_t hue, bool saveToPrefs) {
+    ensureColorConfigInit();
+    if (mode < MODE_COUNT) {
+        modeHue[mode] = hue;
+        Serial.printf("[LED] Mode %s Hue=%u\n", getModeName(mode), hue);
+        if (saveToPrefs) {
+            SettingsManager::saveModeColorConfig(modeFullColor, modeHue, MODE_COUNT);
+        }
+    }
+}
+
+bool isActiveFullColor() {
+    return isModeFullColor(currentMode);
+}
+
+uint8_t getActiveHue() {
+    return getModeHue(currentMode);
+}
+
+bool isDrawingMode() {
+    return drawingModeEnabled;
+}
+
+void setDrawingMode(bool enabled, bool saveToPrefs) {
+    if (drawingModeEnabled != enabled) {
+        drawingModeEnabled = enabled;
+        FastLED.clear();
+        Serial.printf("[LED] Drawing mode: %s\n", enabled ? "ON" : "OFF");
+        if (saveToPrefs) {
+            SettingsManager::saveDrawingMode(enabled);
+        }
+    }
 }
 
 } // namespace LEDManager

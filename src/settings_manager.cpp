@@ -1,5 +1,6 @@
 #include "settings_manager.h"
 #include "audio_processor.h"
+#include "drawing_manager.h"
 #include <Preferences.h>
 
 namespace SettingsManager {
@@ -11,21 +12,43 @@ namespace SettingsManager {
 
         uint8_t mode = preferences.getUChar("mode", (uint8_t)MODE_WHITE_WAVEFORM);
         uint8_t brightness = preferences.getUChar("brightness", 20);
-        uint8_t source = preferences.getUChar("source", (uint8_t)SOURCE_SOUND);
         bool autoCycle = preferences.getBool("autocycle", false);
         float gain = preferences.getFloat("gain", 0.7f);
+        bool drawingMode = preferences.getBool("draw_mode", false);
+
+        uint8_t savedFullColor[MODE_COUNT];
+        uint8_t savedHue[MODE_COUNT];
+        for (int i = 0; i < MODE_COUNT; i++) {
+            savedFullColor[i] = 1;
+            savedHue[i] = 160;
+        }
+        size_t fcLen = preferences.getBytesLength("mode_fc");
+        if (fcLen > 0) {
+            preferences.getBytes("mode_fc", savedFullColor, min(fcLen, (size_t)MODE_COUNT));
+        }
+        size_t hueLen = preferences.getBytesLength("mode_hue");
+        if (hueLen > 0) {
+            preferences.getBytes("mode_hue", savedHue, min(hueLen, (size_t)MODE_COUNT));
+        }
 
         preferences.end();
 
-        Serial.printf("[Settings] Loaded settings: Mode=%d, Brightness=%d, Source=%d, AutoCycle=%d, Gain=%.2f\n",
-                      mode, brightness, source, autoCycle, gain);
+        Serial.printf("[Settings] Loaded settings: Mode=%d, Brightness=%d, AutoCycle=%d, Gain=%.2f\n",
+                      mode, brightness, autoCycle, gain);
 
         // Apply loaded values but do NOT save them back to flash during loading
         LEDManager::setMode((VisualizerMode)mode, false);
         LEDManager::setBrightness(brightness, false);
-        LEDManager::setSource((SourceMode)source, false);
         LEDManager::setAutoCycle(autoCycle, false);
         AudioProcessor::setGain(gain, false);
+        for (int i = 0; i < MODE_COUNT; i++) {
+            LEDManager::setModeFullColor((VisualizerMode)i, savedFullColor[i] != 0, false);
+            LEDManager::setModeHue((VisualizerMode)i, savedHue[i], false);
+        }
+
+        // Load saved Lite-Brite drawings and apply drawing mode if active
+        DrawingManager::init();
+        LEDManager::setDrawingMode(drawingMode, false);
     }
 
     void saveBrightness(uint8_t brightness) {
@@ -42,13 +65,6 @@ namespace SettingsManager {
         Serial.printf("[Settings] Mode saved: %d\n", (int)mode);
     }
 
-    void saveSource(SourceMode source) {
-        preferences.begin("led-viz", false);
-        preferences.putUChar("source", (uint8_t)source);
-        preferences.end();
-        Serial.printf("[Settings] Source saved: %d\n", (int)source);
-    }
-
     void saveAutoCycle(bool enabled) {
         preferences.begin("led-viz", false);
         preferences.putBool("autocycle", enabled);
@@ -61,5 +77,25 @@ namespace SettingsManager {
         preferences.putFloat("gain", gain);
         preferences.end();
         Serial.printf("[Settings] Gain saved: %.2f\n", gain);
+    }
+
+    void saveModeColorConfig(const bool* fullColor, const uint8_t* hue, uint8_t count) {
+        if (count == 0 || count > MODE_COUNT) return;
+        uint8_t fcBytes[MODE_COUNT];
+        for (uint8_t i = 0; i < count; i++) {
+            fcBytes[i] = fullColor[i] ? 1 : 0;
+        }
+        preferences.begin("led-viz", false);
+        preferences.putBytes("mode_fc", fcBytes, count);
+        preferences.putBytes("mode_hue", hue, count);
+        preferences.end();
+        Serial.println("[Settings] Per-mode color config saved.");
+    }
+
+    void saveDrawingMode(bool enabled) {
+        preferences.begin("led-viz", false);
+        preferences.putBool("draw_mode", enabled);
+        preferences.end();
+        Serial.printf("[Settings] Drawing mode saved: %s\n", enabled ? "ON" : "OFF");
     }
 }

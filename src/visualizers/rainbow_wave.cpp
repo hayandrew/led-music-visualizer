@@ -17,16 +17,23 @@ void drawRainbowWave() {
     hueOffset += speed;
     if (hueOffset >= 256.0f) hueOffset -= 256.0f;
 
-    // Keep saturation and brightness at constant full values
-    uint8_t sat = 255;
-    uint8_t bri = 255;
+    bool fullColor = LEDManager::isActiveFullColor();
+    uint8_t customHue = LEDManager::getActiveHue();
 
     for (uint8_t x = 0; x < MATRIX_WIDTH; x++) {
         for (uint8_t y = 0; y < MATRIX_HEIGHT; y++) {
             // Use 3D Simplex Noise (x, y, time) to warp the color gradient into organic swirling clouds
             uint8_t warp = inoise8(x * 50, y * 50, (uint16_t)(hueOffset * 10));
-            uint8_t hue = (uint8_t)(x * 5 + y * 5 + warp + hueOffset);
-            leds[getLEDIndex(x, y)] = CHSV(hue, sat, bri);
+            if (fullColor) {
+                uint8_t hue = (uint8_t)(x * 5 + y * 5 + warp + hueOffset);
+                leds[getLEDIndex(x, y)] = CHSV(hue, 255, 255);
+            } else {
+                // Modulate wave brightness and crest highlights in the chosen single hue
+                uint8_t waveVal = sin8((uint8_t)(x * 10 + y * 10 + warp + hueOffset));
+                uint8_t v = scale8(waveVal, 215) + 40;
+                uint8_t s = (waveVal > 210) ? (uint8_t)(255 - (waveVal - 210) * 2) : 255;
+                leds[getLEDIndex(x, y)] = CHSV(customHue, s, v);
+            }
         }
     }
 }

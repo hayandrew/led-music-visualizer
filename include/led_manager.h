@@ -3,11 +3,6 @@
 
 #include <Arduino.h>
 
-enum SourceMode {
-    SOURCE_SOUND = 0,
-    SOURCE_WIFI
-};
-
 enum VisualizerMode {
     MODE_WHITE_WAVEFORM = 0,
     MODE_AUDIO_PARTICLES,
@@ -18,6 +13,7 @@ enum VisualizerMode {
     MODE_SPECTRUM_LINEAR,
     MODE_PULSING_TUNNEL,
     MODE_MARIO_RUN,
+    MODE_CLOCK,
     // MODE_DIAGNOSTIC_HEART,
     // MODE_NOISE,
     // MODE_FIRE_PORTAL,
@@ -26,10 +22,6 @@ enum VisualizerMode {
 };
 
 namespace LEDManager {
-    // Get/Set current input source (Sound or WiFi)
-    SourceMode getSource();
-    void setSource(SourceMode source, bool saveToPrefs = true);
-    const char* getSourceName(SourceMode source);
     // Initialize the FastLED setup, grid dimensions, and safe brightness level
     void init();
 
@@ -59,6 +51,20 @@ namespace LEDManager {
 
     // Get auto-cycle status
     bool getAutoCycle();
+
+    // Per-visualizer color mode (full color vs custom hue 0-255)
+    bool isModeFullColor(VisualizerMode mode);
+    void setModeFullColor(VisualizerMode mode, bool fullColor, bool saveToPrefs = true);
+    uint8_t getModeHue(VisualizerMode mode);
+    void setModeHue(VisualizerMode mode, uint8_t hue, bool saveToPrefs = true);
+
+    // Convenience helpers for the currently active visualizer
+    bool isActiveFullColor();
+    uint8_t getActiveHue();
+
+    // Drawing (Lite-Brite) mode toggle
+    bool isDrawingMode();
+    void setDrawingMode(bool enabled, bool saveToPrefs = true);
 }
 
 #endif // LED_MANAGER_H

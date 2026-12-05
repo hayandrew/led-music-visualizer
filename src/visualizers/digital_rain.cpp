@@ -36,9 +36,15 @@ void drawDigitalRain() {
         
         int headY = (int)rainY[x];
         if (headY >= 0 && headY < MATRIX_HEIGHT) {
-            // Neon cyan-green palette
-            uint8_t hue = 96 + random(0, 32);
-            leds[getLEDIndex(x, headY)] = CHSV(hue, 255, 255);
+            if (LEDManager::isActiveFullColor()) {
+                // Neon cyan-green palette
+                uint8_t hue = 96 + random(0, 32);
+                leds[getLEDIndex(x, headY)] = CHSV(hue, 255, 255);
+            } else {
+                uint8_t customHue = LEDManager::getActiveHue();
+                uint8_t sat = (random(0, 4) == 0) ? 185 : 255; // Subtle bright glint on occasional drops
+                leds[getLEDIndex(x, headY)] = CHSV(customHue, sat, 255);
+            }
         }
     }
 }

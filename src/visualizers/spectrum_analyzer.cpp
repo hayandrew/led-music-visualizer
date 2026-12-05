@@ -28,15 +28,24 @@ void drawSpectrumColumn(uint8_t col, float val) {
     }
 
     // Render column
+    bool fullColor = LEDManager::isActiveFullColor();
+    uint8_t customHue = LEDManager::getActiveHue();
+
     for (uint8_t y = 0; y < MATRIX_HEIGHT; y++) {
         uint16_t idx = getLEDIndex(col, y);
         if (y < currentHeight) {
-            // Gradient: Green at bottom -> Purple/Pink in middle -> Red/White at top
-            uint8_t hue = 140 - (y * (140 / MATRIX_HEIGHT)); // 140 (Green) down to 0 (Red)
-            leds[idx] = CHSV(hue, 255, 255);
+            if (fullColor) {
+                // Gradient: Green at bottom -> Purple/Pink in middle -> Red/White at top
+                uint8_t hue = 140 - (y * (140 / MATRIX_HEIGHT)); // 140 (Green) down to 0 (Red)
+                leds[idx] = CHSV(hue, 255, 255);
+            } else {
+                // Vertical brightness gradient in the chosen hue
+                uint8_t bri = 110 + (y * 145) / MATRIX_HEIGHT;
+                leds[idx] = CHSV(customHue, 255, bri);
+            }
         } else if (y == (int)peaks[col] && y > 0) {
-            // Draw peak dot (light cyan/white)
-            leds[idx] = CRGB(180, 255, 255);
+            // Draw peak dot
+            leds[idx] = fullColor ? CRGB(180, 255, 255) : CRGB(CHSV(customHue, 90, 255));
         } else {
             // Clear empty space
             leds[idx] = CRGB::Black;

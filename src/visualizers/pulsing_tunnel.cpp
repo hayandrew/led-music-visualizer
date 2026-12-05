@@ -54,8 +54,10 @@ void drawPulsingTunnel() {
             float brightnessScale = 0.15f + 0.85f * smoothedBeat;
             uint8_t finalBri = (uint8_t)(bri * brightnessScale);
             
-            // Spectrum of colors shifting along the radius
-            uint8_t hue = baseHue + (uint8_t)(dist * 16);
+            // Spectrum of colors shifting along the radius (or locked to custom hue)
+            uint8_t hue = LEDManager::isActiveFullColor()
+                              ? (uint8_t)(baseHue + (uint8_t)(dist * 16))
+                              : LEDManager::getActiveHue();
             
             // Always keep the center hole black
             if (dist < 2.0f) {

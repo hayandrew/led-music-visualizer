@@ -41,17 +41,19 @@ void drawWhiteWaveform() {
         int y2 = y1 + 1;
         float frac = float_y - (float)y1;
 
-        // Anti-aliased white levels
+        // Anti-aliased levels (white in Full Color mode, custom hue otherwise)
         uint8_t b1 = (uint8_t)((1.0f - frac) * 255.0f);
         uint8_t b2 = (uint8_t)(frac * 255.0f);
+        bool fullColor = LEDManager::isActiveFullColor();
+        uint8_t customHue = LEDManager::getActiveHue();
 
         if (y1 >= 0 && y1 < MATRIX_HEIGHT) {
             uint16_t idx = getLEDIndex(col, y1);
-            leds[idx] = CRGB(b1, b1, b1);
+            leds[idx] = fullColor ? CRGB(b1, b1, b1) : CRGB(CHSV(customHue, 255, b1));
         }
         if (y2 >= 0 && y2 < MATRIX_HEIGHT && y2 != y1) {
             uint16_t idx = getLEDIndex(col, y2);
-            leds[idx] = CRGB(b2, b2, b2);
+            leds[idx] = fullColor ? CRGB(b2, b2, b2) : CRGB(CHSV(customHue, 255, b2));
         }
     }
 }

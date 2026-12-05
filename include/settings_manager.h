@@ -11,9 +11,10 @@ namespace SettingsManager {
     // Individual savers
     void saveBrightness(uint8_t brightness);
     void saveMode(VisualizerMode mode);
-    void saveSource(SourceMode source);
     void saveAutoCycle(bool enabled);
     void saveGain(float gain);
+    void saveModeColorConfig(const bool* fullColor, const uint8_t* hue, uint8_t count);
+    void saveDrawingMode(bool enabled);
 }
 
 #endif // SETTINGS_MANAGER_H

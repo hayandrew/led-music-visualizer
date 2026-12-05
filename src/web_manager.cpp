@@ -2,73 +2,44 @@
 #include "project_config.h"
 #include "led_manager.h"
 #include "audio_processor.h"
+#include "drawing_manager.h"
 #include <WiFi.h>
 #include <WebServer.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
-#include <FastLED.h>
 
 namespace WebManager {
 
-struct LightState {
-    bool on = true;
-    uint8_t bri = 255;
-    float x = 0.458f;
-    float y = 0.410f;
-    uint8_t r = 255;
-    uint8_t g = 255;
-    uint8_t b = 255;
-};
-
-static LightState lightState;
 static bool systemOn = true;
 static WebServer server(80);
-static bool newCommandReceived = false;
-static IPAddress diyHueBridgeIp;
 
-// Color space conversion helper functions
-static void convertXyToRgb(float x, float y, uint8_t bri, uint8_t& r_out, uint8_t& g_out, uint8_t& b_out) {
-    if (bri < 5) bri = 5;
-    
-    // CIE xyY to XYZ
-    float Y = (float)bri / 255.0f;
-    float X = 0.0f;
-    float Z = 0.0f;
-    
-    if (y > 0.0f) {
-        X = (Y / y) * x;
-        Z = (Y / y) * (1.0f - x - y);
+static void sendChunked(int code, const char* contentType, const char* data, size_t totalLen) {
+    server.setContentLength(totalLen);
+    server.send(code, contentType, "");
+
+    WiFiClient client = server.client();
+    const size_t CHUNK_SIZE = 1360;
+    size_t offset = 0;
+    while (offset < totalLen && client.connected()) {
+        size_t chunk = min(CHUNK_SIZE, totalLen - offset);
+        size_t written = client.write((const uint8_t*)(data + offset), chunk);
+        if (written == 0) {
+            Serial.printf("[WebManager] Chunked send stalled at %u/%u bytes\n",
+                          (unsigned)offset, (unsigned)totalLen);
+            break;
+        }
+        offset += written;
+        delay(1);
     }
-    
-    // sRGB D65 conversion matrix
-    float r = X * 3.2406f - Y * 1.5372f - Z * 0.4986f;
-    float g = -X * 0.9689f + Y * 1.8758f + Z * 0.0415f;
-    float b = X * 0.0557f - Y * 0.2040f + Z * 1.0570f;
-    
-    // Clip values to 0.0 - 1.0 range
-    if (r < 0.0f) r = 0.0f; else if (r > 1.0f) r = 1.0f;
-    if (g < 0.0f) g = 0.0f; else if (g > 1.0f) g = 1.0f;
-    if (b < 0.0f) b = 0.0f; else if (b > 1.0f) b = 1.0f;
-    
-    // Gamma correction
-    r = (r <= 0.0031308f) ? 12.92f * r : 1.055f * pow(r, 1.0f / 2.4f) - 0.055f;
-    g = (g <= 0.0031308f) ? 12.92f * g : 1.055f * pow(g, 1.0f / 2.4f) - 0.055f;
-    b = (b <= 0.0031308f) ? 12.92f * b : 1.055f * pow(b, 1.0f / 2.4f) - 0.055f;
-    
-    r_out = (uint8_t)(r * 255.0f);
-    g_out = (uint8_t)(g * 255.0f);
-    b_out = (uint8_t)(b * 255.0f);
 }
 
-static CRGB convertCtToRgb(uint16_t mireds) {
-    float factor = (float)(mireds - 153) / (500 - 153);
-    if (factor < 0.0f) factor = 0.0f;
-    if (factor > 1.0f) factor = 1.0f;
-    
-    uint8_t r = 255;
-    uint8_t g = 255 - (uint8_t)(factor * 75);
-    uint8_t b = 255 - (uint8_t)(factor * 150);
-    return CRGB(r, g, b);
+static void appendHexBytes(String& out, const uint8_t* buf, size_t len) {
+    static const char HEX_DIGITS[] = "0123456789abcdef";
+    for (size_t i = 0; i < len; i++) {
+        uint8_t b = buf[i];
+        out += HEX_DIGITS[(b >> 4) & 0x0F];
+        out += HEX_DIGITS[b & 0x0F];
+    }
 }
 
 // Embedded Web UI HTML/CSS/JS Assets
@@ -268,51 +239,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             font-weight: 600;
         }
 
-        .segmented-control {
-            display: flex;
-            background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-            padding: 4px;
-            width: 100%;
-        }
-
-        .segment-btn {
-            flex: 1;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            padding: 12px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .segment-btn:hover {
-            color: var(--text-main);
-        }
-
-        .segment-btn.active {
-            background: rgba(255, 255, 255, 0.06);
-            color: var(--text-main);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        .segment-btn.active[data-source="Sound"] {
-            border-color: rgba(var(--accent-secondary-rgb), 0.3);
-            box-shadow: 0 0 15px rgba(var(--accent-secondary-rgb), 0.15);
-            color: var(--accent-secondary);
-        }
-
-        .segment-btn.active[data-source="WiFi"] {
-            border-color: rgba(var(--accent-primary-rgb), 0.3);
-            box-shadow: 0 0 15px rgba(var(--accent-primary-rgb), 0.15);
-            color: var(--accent-primary);
-        }
-
         input[type="range"] {
             -webkit-appearance: none;
             width: 100%;
@@ -428,9 +354,280 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             letter-spacing: 0.5px;
         }
 
+        .panel-tabs {
+            display: flex;
+            gap: 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 18px;
+        }
+
+        .panel-tab {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: inherit;
+            font-size: 0.98rem;
+            font-weight: 600;
+            padding: 10px 16px 13px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .panel-tab:hover {
+            color: var(--text-main);
+        }
+
+        .panel-tab:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+            border-radius: 6px;
+        }
+
+        .panel-tab[aria-selected="true"] {
+            color: var(--text-main);
+        }
+
+        .panel-tab[aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 -1px 0;
+            border-block-end: 3px solid var(--accent-secondary);
+        }
+
+        .drawing-workspace {
+            display: grid;
+            grid-template-columns: minmax(260px, 390px) minmax(240px, 1fr);
+            gap: 22px;
+            align-items: start;
+        }
+
+        @media (max-width: 768px) {
+            .drawing-workspace {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .litebrite-frame {
+            background: #060911;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: inset 0 4px 24px rgba(0, 0, 0, 0.85), 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .litebrite-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            gap: 5px;
+            aspect-ratio: 15 / 17;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .led-peg {
+            border-radius: 50%;
+            aspect-ratio: 1;
+            background: radial-gradient(circle at 35% 35%, #1b2436 0%, #0b101b 100%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            cursor: crosshair;
+            transition: transform 0.08s ease;
+        }
+
+        .led-peg:hover {
+            transform: scale(1.12);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .led-peg.lit {
+            background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--peg-color) 42%, var(--peg-color) 100%);
+            border-color: rgba(255, 255, 255, 0.45);
+            box-shadow: 0 0 7px var(--peg-color), 0 0 13px var(--peg-color);
+        }
+
+        .drawing-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .draw-section {
+            background: rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .draw-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .active-color-preview {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .active-peg-dot {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--draw-color, #00ffff) 45%, var(--draw-color, #00ffff) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 0 14px var(--draw-color, #00ffff);
+        }
+
+        .peg-presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .peg-preset {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.12s ease, border-color 0.12s ease;
+        }
+
+        .peg-preset:hover {
+            transform: scale(1.15);
+            border-color: #fff;
+        }
+
+        .peg-preset.active {
+            border-color: #fff;
+            transform: scale(1.15);
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .draw-tools-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .draw-btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 9px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .draw-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.16);
+        }
+
+        .draw-btn.active {
+            background: rgba(139, 92, 246, 0.22);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 14px rgba(139, 92, 246, 0.25);
+        }
+
+        .draw-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.18);
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+        }
+
+        .draw-btn.primary {
+            background: linear-gradient(135deg, var(--accent-secondary), var(--accent-primary));
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(139, 92, 246, 0.3);
+        }
+
+        .draw-btn.primary:hover {
+            filter: brightness(1.08);
+        }
+
+        .slots-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .slot-card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 6px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            color: var(--text-muted);
+            font-family: inherit;
+            transition: all 0.18s ease;
+        }
+
+        .slot-card:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            color: var(--text-main);
+        }
+
+        .slot-card.active {
+            border-color: var(--accent-secondary);
+            background: rgba(6, 182, 212, 0.1);
+            color: var(--text-main);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.2);
+        }
+
+        .slot-thumb {
+            width: 100%;
+            aspect-ratio: 15 / 17;
+            background: #060911;
+            border-radius: 5px;
+            image-rendering: pixelated;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .slot-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .save-feedback {
+            font-size: 0.78rem;
+            color: #10b981;
+            min-height: 1em;
+            text-align: center;
+            font-weight: 500;
+        }
+
         .modes-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
             gap: 14px;
         }
 
@@ -442,10 +639,17 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             cursor: pointer;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            justify-content: space-between;
+            gap: 12px;
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             position: relative;
             overflow: hidden;
+        }
+
+        .mode-header {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
         .mode-card:hover {
@@ -499,6 +703,125 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             font-size: 0.8rem;
             color: var(--text-muted);
             line-height: 1.2;
+        }
+
+        .mode-color-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            cursor: default;
+        }
+
+        .color-toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .color-toggle-label {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            user-select: none;
+        }
+
+        .switch.switch-sm {
+            width: 38px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        .switch.switch-sm .slider:before {
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+        }
+
+        .switch.switch-sm input:checked + .slider:before {
+            transform: translateX(16px);
+        }
+
+        .switch input:focus-visible + .slider {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+        }
+
+        .hue-slider-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.2s ease;
+        }
+
+        .hue-slider-row.disabled {
+            opacity: 0.32;
+        }
+
+        .hue-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 0 8px var(--hue-color, #22d3ee);
+            background: var(--hue-color, #22d3ee);
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .hue-slider-row.disabled .hue-swatch {
+            background: conic-gradient(#ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8000ff, #ff00aa, #ff0000);
+            box-shadow: none;
+        }
+
+        input[type="range"].hue-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 50px;
+            background: linear-gradient(90deg, #ff0000 0%, #ff7f00 12.5%, #ffff00 25%, #00ff00 37.5%, #00ffff 50%, #0000ff 62.5%, #8000ff 75%, #ff00aa 87.5%, #ff0000 100%);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+            flex: 1;
+        }
+
+        input[type="range"].hue-slider:disabled {
+            cursor: not-allowed;
+        }
+
+        input[type="range"].hue-slider:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 3px;
+        }
+
+        input[type="range"].hue-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--hue-color, #fff);
+            border: 2px solid #fff;
+            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
+        }
+
+        input[type="range"].hue-slider::-moz-range-track {
+            height: 8px;
+            border-radius: 50px;
+            background: transparent;
+        }
+
+        input[type="range"].hue-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--hue-color, #fff);
+            border: 2px solid #fff;
+            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
+            cursor: pointer;
         }
 
         footer {
@@ -620,7 +943,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         .header-right {
             flex: 1.5;
             display: grid;
-            grid-template-columns: 1.4fr 1fr;
+            grid-template-columns: 1.5fr 1fr 1fr;
             gap: 8px 16px;
             background: rgba(0, 0, 0, 0.15);
             padding: 10px 16px;
@@ -762,16 +1085,12 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
         <div class="header-right">
             <div class="status-item">
-                <span class="label">Source</span>
-                <span id="info-source" class="val">Sound</span>
+                <span class="label">Visualizer</span>
+                <span id="info-mode" class="val">White Waveform</span>
             </div>
             <div class="status-item">
                 <span class="label">Brightness</span>
                 <span id="info-brightness" class="val">8%</span>
-            </div>
-            <div class="status-item">
-                <span class="label">Visualizer</span>
-                <span id="info-mode" class="val">White Waveform</span>
             </div>
             <div class="status-item">
                 <span class="label">Mic Gain</span>
@@ -783,14 +1102,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     <div class="container">
 
         <div class="card controls-section">
-            <div class="control-row">
-                <div class="control-label">Source</div>
-                <div class="segmented-control">
-                    <button class="segment-btn active" data-source="Sound" onclick="setSource('Sound')">Sound Reactive</button>
-                    <button class="segment-btn" data-source="WiFi" onclick="setSource('WiFi')">Wi-Fi (diyHue)</button>
-                </div>
-            </div>
-
             <div style="display:flex; flex-direction:column; gap: 20px;">
                 <div class="control-row">
                     <div class="control-label">Brightness</div>
@@ -822,9 +1133,70 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         </div>
 
         <div class="card" id="modes-panel">
-            <h2 class="modes-title">Visualizer</h2>
-            <div class="modes-grid" id="modes-container">
-                <!-- Modes dynamically injected -->
+            <div class="panel-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Display mode" onkeydown="onTablistKeydown(event)">
+                <button type="button" role="tab" id="tab-visualizer" class="panel-tab" aria-selected="true" tabindex="0" focusgroupstart onclick="selectMainTab('visualizer')">
+                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                    <span>Visualizer</span>
+                </button>
+                <button type="button" role="tab" id="tab-drawing" class="panel-tab" aria-selected="false" tabindex="-1" onclick="selectMainTab('drawing')">
+                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+                    <span>Drawing</span>
+                </button>
+            </div>
+
+            <div role="tabpanel" id="panel-visualizer" aria-labelledby="tab-visualizer">
+                <div class="modes-grid" id="modes-container">
+                    <!-- Modes dynamically injected -->
+                </div>
+            </div>
+
+            <div role="tabpanel" id="panel-drawing" aria-labelledby="tab-drawing" hidden>
+                <div class="drawing-workspace">
+                    <div class="litebrite-frame">
+                        <div class="litebrite-grid" id="litebrite-grid" aria-label="15 by 17 Lite-Brite LED canvas"></div>
+                    </div>
+
+                    <div class="drawing-sidebar">
+                        <div class="draw-section">
+                            <div class="draw-section-header">
+                                <span>Peg Color</span>
+                                <span id="draw-color-label" style="color: var(--text-main);">Cyan</span>
+                            </div>
+                            <div class="active-color-preview" id="draw-hue-wrapper" style="--draw-color: rgb(0, 255, 255); --hue-color: rgb(0, 255, 255);">
+                                <span class="active-peg-dot" id="active-peg-dot" aria-hidden="true"></span>
+                                <input type="range" class="hue-slider" id="draw-hue-slider" min="0" max="255" value="128" aria-label="Drawing color hue" oninput="onDrawHueInput(this.value)">
+                            </div>
+                            <div class="peg-presets" id="peg-presets">
+                                <button type="button" class="peg-preset" title="Red" style="background:#ff0000;color:#ff0000" onclick="selectDrawHue(0)"></button>
+                                <button type="button" class="peg-preset" title="Orange" style="background:#ff7f00;color:#ff7f00" onclick="selectDrawHue(32)"></button>
+                                <button type="button" class="peg-preset" title="Yellow" style="background:#ffff00;color:#ffff00" onclick="selectDrawHue(64)"></button>
+                                <button type="button" class="peg-preset" title="Green" style="background:#00ff00;color:#00ff00" onclick="selectDrawHue(96)"></button>
+                                <button type="button" class="peg-preset active" title="Cyan" style="background:#00ffff;color:#00ffff" onclick="selectDrawHue(128)"></button>
+                                <button type="button" class="peg-preset" title="Blue" style="background:#0044ff;color:#0044ff" onclick="selectDrawHue(160)"></button>
+                                <button type="button" class="peg-preset" title="Purple" style="background:#8000ff;color:#8000ff" onclick="selectDrawHue(192)"></button>
+                                <button type="button" class="peg-preset" title="Pink" style="background:#ff00aa;color:#ff00aa" onclick="selectDrawHue(224)"></button>
+                                <button type="button" class="peg-preset" title="White" style="background:#ffffff;color:#ffffff" onclick="selectDrawWhite()"></button>
+                            </div>
+                            <div class="draw-tools-row">
+                                <button type="button" id="tool-draw" class="draw-btn active" onclick="setDrawTool('draw')">Draw</button>
+                                <button type="button" id="tool-erase" class="draw-btn" onclick="setDrawTool('erase')">Eraser</button>
+                                <button type="button" class="draw-btn danger" onclick="clearDrawingCanvas()">Clear</button>
+                            </div>
+                        </div>
+
+                        <div class="draw-section">
+                            <div class="draw-section-header">
+                                <span>Saved Drawings</span>
+                                <span id="active-slot-label" style="color: var(--accent-secondary);">Slot 1</span>
+                            </div>
+                            <div class="slots-grid" id="slots-grid">
+                                <!-- 5 saved drawing slots injected -->
+                            </div>
+                            <button type="button" class="draw-btn primary" id="save-slot-btn" onclick="saveCurrentDrawing()">Save to Slot 1</button>
+                            <div class="save-feedback" id="save-feedback" aria-live="polite"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -836,9 +1208,15 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     <script>
         const API_STATUS = '/api/status';
         const API_SETTINGS = '/api/settings';
+        const MATRIX_W = 15;
+        const MATRIX_H = 17;
+        const NUM_SLOTS = 5;
 
         let modesList = [];
         let activeMode = 0;
+        let currentTab = 'visualizer';
+        let lastTabInteraction = 0;
+        let drawingInitialized = false;
         let maxObservedVolume = 100;
         let volumeDecayRate = 0.995;
 
@@ -853,6 +1231,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         async function fetchStatus() {
+            if (isPainting) return;
             const requestTime = Date.now();
             try {
                 const res = await fetch(API_STATUS);
@@ -870,28 +1249,21 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         }
 
         function updateUI(data, requestTime) {
-            const src = data.source;
-            
-            if (requestTime > lastSourceInteraction) {
-                document.querySelectorAll('.segment-btn').forEach(btn => {
-                    btn.classList.toggle('active', btn.getAttribute('data-source') === src);
-                });
+            if (requestTime > lastTabInteraction && data.drawingMode !== undefined) {
+                const desiredTab = data.drawingMode ? 'drawing' : 'visualizer';
+                if (desiredTab !== currentTab) {
+                    applyTabVisuals(desiredTab);
+                    if (desiredTab === 'drawing' && !drawingInitialized) {
+                        loadDrawingState();
+                    }
+                }
             }
 
-            const isSound = (src === 'Sound');
-            document.getElementById('gain-container').style.opacity = isSound ? '1' : '0.4';
-            document.getElementById('gain').disabled = !isSound;
-            document.getElementById('autocycle-container').style.opacity = isSound ? '1' : '0.4';
-            document.getElementById('auto-cycle').disabled = !isSound;
-            document.getElementById('modes-panel').style.opacity = isSound ? '1' : '0.4';
-
-            document.getElementById('info-source').innerText = src === 'Sound' ? 'Sound Reactive' : 'Wi-Fi (diyHue)';
-            
             if (requestTime > lastModeInteraction) {
                 activeMode = data.mode;
                 document.getElementById('info-mode').innerText = data.modeName;
                 document.querySelectorAll('.mode-card').forEach((card, idx) => {
-                    card.classList.toggle('active', idx === activeMode);
+                    card.classList.toggle('active', !data.drawingMode && idx === activeMode);
                 });
             }
             
@@ -922,7 +1294,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
             if (modesList.length === 0 && data.modes) {
                 modesList = data.modes;
-                buildModeCards(data.modes);
+                buildModeCards(data.modes, data.modeFullColors, data.modeHues);
+            } else if (data.modeFullColors && data.modeHues) {
+                syncModeColorControls(data.modeFullColors, data.modeHues, requestTime);
             }
         }
 
@@ -935,7 +1309,8 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v10m8-10v6M12 3v14m-8-6v4m16-4v2"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18M3 14h18M3 10h18M3 6h18"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
         ];
 
         const MODE_DESCS = [
@@ -947,10 +1322,95 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             'Matrix-inspired vertical code rain with audio-modulated speeds.',
             '7-band vertical equalizer reacting to real-time frequency spectrum.',
             'Pulsing concentric tunnels reacting to bass frequency ranges.',
-            'Classic 8-bit platformer character running along sound responsive terrain.'
+            'Classic 8-bit platformer character running along sound responsive terrain.',
+            'Minimalist stacked square digital clock with hours on top and minutes below.'
         ];
 
-        function buildModeCards(modes) {
+        const FASTLED_STOPS = [
+            [255, 0, 0],
+            [255, 127, 0],
+            [255, 255, 0],
+            [0, 255, 0],
+            [0, 255, 255],
+            [0, 0, 255],
+            [128, 0, 255],
+            [255, 0, 170],
+            [255, 0, 0]
+        ];
+
+        function fastledHueToRgb(hue) {
+            const h = Math.max(0, Math.min(255, Number(hue) || 0));
+            const scaled = (h / 256) * 8;
+            const i = Math.floor(scaled);
+            const t = scaled - i;
+            const c0 = FASTLED_STOPS[i];
+            const c1 = FASTLED_STOPS[i + 1];
+            return [
+                Math.round(c0[0] + (c1[0] - c0[0]) * t),
+                Math.round(c0[1] + (c1[1] - c0[1]) * t),
+                Math.round(c0[2] + (c1[2] - c0[2]) * t)
+            ];
+        }
+
+        function fastledHueToCss(hue) {
+            const [r, g, b] = fastledHueToRgb(hue);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        let draggingHueMode = -1;
+        const lastColorInteraction = {};
+
+        function updateCardColorVisuals(idx, fullColor, hue) {
+            const toggle = document.getElementById(`mode-fc-${idx}`);
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            const slider = document.getElementById(`mode-hue-${idx}`);
+            if (!toggle || !row || !slider) return;
+
+            toggle.checked = fullColor;
+            slider.value = hue;
+            slider.disabled = fullColor;
+            row.classList.toggle('disabled', fullColor);
+            row.style.setProperty('--hue-color', fastledHueToCss(hue));
+        }
+
+        function syncModeColorControls(fullColors, hues, requestTime) {
+            for (let i = 0; i < modesList.length; i++) {
+                if (draggingHueMode === i) continue;
+                if (requestTime <= (lastColorInteraction[i] || 0)) continue;
+                const fc = (fullColors[i] !== undefined) ? fullColors[i] : true;
+                const hue = (hues[i] !== undefined) ? hues[i] : 160;
+                updateCardColorVisuals(i, fc, hue);
+            }
+        }
+
+        function onModeFullColorChange(idx, fullColor) {
+            lastColorInteraction[idx] = Date.now();
+            const slider = document.getElementById(`mode-hue-${idx}`);
+            const hue = slider ? parseInt(slider.value) : 160;
+            updateCardColorVisuals(idx, fullColor, hue);
+            postSettings({ colorMode: idx, fullColor });
+        }
+
+        function onModeHueInput(idx, value) {
+            draggingHueMode = idx;
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            if (row) {
+                row.style.setProperty('--hue-color', fastledHueToCss(value));
+            }
+        }
+
+        function onModeHueChange(idx, value) {
+            draggingHueMode = -1;
+            lastColorInteraction[idx] = Date.now();
+            const hue = parseInt(value);
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            if (row) {
+                row.style.setProperty('--hue-color', fastledHueToCss(hue));
+            }
+            postSettings({ colorMode: idx, hue });
+        }
+
+        function buildModeCards(modes, fullColors = [], hues = []) {
             const container = document.getElementById('modes-container');
             container.innerHTML = '';
             
@@ -961,12 +1421,30 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
                 
                 const icon = MODE_ICONS[idx] || MODE_ICONS[0];
                 const desc = MODE_DESCS[idx] || 'Dynamic visual effects.';
+                const isFullColor = (fullColors[idx] !== undefined) ? fullColors[idx] : true;
+                const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
+                const cssColor = fastledHueToCss(hue);
                 
                 card.innerHTML = `
-                    <div class="mode-icon">${icon}</div>
-                    <div>
-                        <div class="mode-name">${mode}</div>
-                        <div class="mode-desc">${desc}</div>
+                    <div class="mode-header">
+                        <div class="mode-icon">${icon}</div>
+                        <div>
+                            <div class="mode-name">${mode}</div>
+                            <div class="mode-desc">${desc}</div>
+                        </div>
+                    </div>
+                    <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+                        <div class="color-toggle-row">
+                            <label class="color-toggle-label" for="mode-fc-${idx}">Full Color</label>
+                            <label class="switch switch-sm">
+                                <input type="checkbox" role="switch" id="mode-fc-${idx}" ${isFullColor ? 'checked' : ''} aria-label="Full color for ${mode}" onchange="onModeFullColorChange(${idx}, this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="hue-slider-row ${isFullColor ? 'disabled' : ''}" id="mode-hue-row-${idx}" style="--hue-color: ${cssColor}">
+                            <span class="hue-swatch" aria-hidden="true"></span>
+                            <input type="range" class="hue-slider" id="mode-hue-${idx}" min="0" max="255" value="${hue}" ${isFullColor ? 'disabled' : ''} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
+                        </div>
                     </div>
                 `;
                 container.appendChild(card);
@@ -986,25 +1464,374 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             }
         }
 
-        let lastSourceInteraction = 0;
         let lastPowerInteraction = 0;
         let isSystemOn = true;
-
-        function setSource(source) {
-            lastSourceInteraction = Date.now();
-            
-            document.querySelectorAll('.segment-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-source') === source);
-            });
-            
-            postSettings({ source });
-        }
 
         let lastModeInteraction = 0;
         function setMode(idx) {
             lastModeInteraction = Date.now();
+            lastTabInteraction = Date.now();
+            applyTabVisuals('visualizer');
             postSettings({ mode: idx });
         }
+
+        // --- Tabs & Lite-Brite Drawing Interface ---
+        function applyTabVisuals(tabName) {
+            currentTab = tabName;
+            const isDrawing = (tabName === 'drawing');
+            const tabViz = document.getElementById('tab-visualizer');
+            const tabDraw = document.getElementById('tab-drawing');
+            const panelViz = document.getElementById('panel-visualizer');
+            const panelDraw = document.getElementById('panel-drawing');
+
+            tabViz.setAttribute('aria-selected', String(!isDrawing));
+            tabViz.tabIndex = isDrawing ? -1 : 0;
+            tabViz.toggleAttribute('focusgroupstart', !isDrawing);
+
+            tabDraw.setAttribute('aria-selected', String(isDrawing));
+            tabDraw.tabIndex = isDrawing ? 0 : -1;
+            tabDraw.toggleAttribute('focusgroupstart', isDrawing);
+
+            panelViz.hidden = isDrawing;
+            panelDraw.hidden = !isDrawing;
+        }
+
+        function onTablistKeydown(e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const next = document.activeElement.id === 'tab-visualizer'
+                    ? document.getElementById('tab-drawing')
+                    : document.getElementById('tab-visualizer');
+                next.focus();
+            }
+        }
+
+        function selectMainTab(tabName) {
+            lastTabInteraction = Date.now();
+            applyTabVisuals(tabName);
+            const isDrawing = (tabName === 'drawing');
+            postSettings({ drawingMode: isDrawing });
+            if (isDrawing) {
+                loadDrawingState();
+            }
+        }
+
+        const livePixels = new Uint8Array(MATRIX_W * MATRIX_H * 3);
+        let drawTool = 'draw';
+        let drawColorRgb = fastledHueToRgb(128);
+        let drawActiveSlot = 0;
+        let isPainting = false;
+        let strokeErasing = false;
+        const pendingPixels = new Map();
+        let pixelFlushTimer = null;
+
+        function buildLiteBriteUI() {
+            const grid = document.getElementById('litebrite-grid');
+            if (!grid || grid.children.length > 0) return;
+
+            for (let p = 0; p < MATRIX_W * MATRIX_H; p++) {
+                const peg = document.createElement('div');
+                peg.className = 'led-peg';
+                peg.dataset.idx = String(p);
+                grid.appendChild(peg);
+            }
+
+            grid.addEventListener('pointerdown', (e) => {
+                const peg = e.target.closest('.led-peg');
+                if (!peg) return;
+                e.preventDefault();
+                grid.setPointerCapture(e.pointerId);
+                isPainting = true;
+                const idx = parseInt(peg.dataset.idx, 10);
+                if (drawTool === 'erase') {
+                    strokeErasing = true;
+                } else {
+                    const base = idx * 3;
+                    const sameColor = (
+                        livePixels[base] === drawColorRgb[0] &&
+                        livePixels[base + 1] === drawColorRgb[1] &&
+                        livePixels[base + 2] === drawColorRgb[2]
+                    );
+                    strokeErasing = sameColor;
+                }
+                applyStrokeToPixel(idx);
+            });
+
+            grid.addEventListener('pointermove', (e) => {
+                if (!isPainting) return;
+                const el = document.elementFromPoint(e.clientX, e.clientY);
+                const peg = el ? el.closest('.led-peg') : null;
+                if (!peg) return;
+                applyStrokeToPixel(parseInt(peg.dataset.idx, 10));
+            });
+
+            const finishStroke = () => {
+                if (!isPainting) return;
+                isPainting = false;
+                flushPendingPixels();
+            };
+            grid.addEventListener('pointerup', finishStroke);
+            grid.addEventListener('pointercancel', finishStroke);
+
+            const slotsGrid = document.getElementById('slots-grid');
+            slotsGrid.innerHTML = '';
+            for (let s = 0; s < NUM_SLOTS; s++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `slot-card ${s === drawActiveSlot ? 'active' : ''}`;
+                btn.id = `slot-card-${s}`;
+                btn.onclick = () => loadDrawingSlot(s);
+                btn.innerHTML = `
+                    <canvas class="slot-thumb" id="slot-thumb-${s}" width="${MATRIX_W}" height="${MATRIX_H}"></canvas>
+                    <span class="slot-label">Slot ${s + 1}</span>
+                `;
+                slotsGrid.appendChild(btn);
+            }
+        }
+
+        function updatePegVisual(idx) {
+            const grid = document.getElementById('litebrite-grid');
+            if (!grid || !grid.children[idx]) return;
+            const peg = grid.children[idx];
+            const r = livePixels[idx * 3];
+            const g = livePixels[idx * 3 + 1];
+            const b = livePixels[idx * 3 + 2];
+            if (r === 0 && g === 0 && b === 0) {
+                peg.classList.remove('lit');
+                peg.style.removeProperty('--peg-color');
+            } else {
+                peg.style.setProperty('--peg-color', `rgb(${r}, ${g}, ${b})`);
+                peg.classList.add('lit');
+            }
+        }
+
+        function applyStrokeToPixel(idx) {
+            const r = strokeErasing ? 0 : drawColorRgb[0];
+            const g = strokeErasing ? 0 : drawColorRgb[1];
+            const b = strokeErasing ? 0 : drawColorRgb[2];
+            const base = idx * 3;
+            if (livePixels[base] === r && livePixels[base + 1] === g && livePixels[base + 2] === b) {
+                return;
+            }
+            livePixels[base] = r;
+            livePixels[base + 1] = g;
+            livePixels[base + 2] = b;
+            updatePegVisual(idx);
+            pendingPixels.set(idx, [idx, r, g, b]);
+            if (!pixelFlushTimer) {
+                pixelFlushTimer = setTimeout(flushPendingPixels, 55);
+            }
+        }
+
+        async function flushPendingPixels() {
+            if (pixelFlushTimer) {
+                clearTimeout(pixelFlushTimer);
+                pixelFlushTimer = null;
+            }
+            if (pendingPixels.size === 0) return;
+            const batch = Array.from(pendingPixels.values());
+            pendingPixels.clear();
+            try {
+                await fetch('/api/drawing/pixels', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ p: batch })
+                });
+            } catch (err) {
+                console.error('Failed to send drawing pixels:', err);
+            }
+        }
+
+        function updateDrawColorUI(rgb, label) {
+            drawColorRgb = rgb;
+            const css = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+            const wrapper = document.getElementById('draw-hue-wrapper');
+            if (wrapper) {
+                wrapper.style.setProperty('--draw-color', css);
+                wrapper.style.setProperty('--hue-color', css);
+            }
+            const lbl = document.getElementById('draw-color-label');
+            if (lbl) lbl.innerText = label;
+            setDrawTool('draw');
+        }
+
+        function hueName(h) {
+            if (h < 18 || h >= 242) return 'Red';
+            if (h < 48) return 'Orange';
+            if (h < 80) return 'Yellow';
+            if (h < 114) return 'Green';
+            if (h < 145) return 'Cyan';
+            if (h < 178) return 'Blue';
+            if (h < 210) return 'Purple';
+            return 'Pink';
+        }
+
+        function clearPresetHighlights() {
+            document.querySelectorAll('.peg-preset').forEach(b => b.classList.remove('active'));
+        }
+
+        function onDrawHueInput(val) {
+            const h = parseInt(val, 10);
+            clearPresetHighlights();
+            updateDrawColorUI(fastledHueToRgb(h), `${hueName(h)} (${h})`);
+        }
+
+        function selectDrawHue(h) {
+            const slider = document.getElementById('draw-hue-slider');
+            if (slider) slider.value = h;
+            clearPresetHighlights();
+            const presets = document.querySelectorAll('.peg-preset');
+            const presetIdx = Math.round(h / 32);
+            if (presets[presetIdx]) presets[presetIdx].classList.add('active');
+            updateDrawColorUI(fastledHueToRgb(h), hueName(h));
+        }
+
+        function selectDrawWhite() {
+            clearPresetHighlights();
+            const presets = document.querySelectorAll('.peg-preset');
+            if (presets[8]) presets[8].classList.add('active');
+            updateDrawColorUI([255, 255, 255], 'White');
+        }
+
+        function setDrawTool(tool) {
+            drawTool = tool;
+            const btnDraw = document.getElementById('tool-draw');
+            const btnErase = document.getElementById('tool-erase');
+            if (btnDraw) btnDraw.classList.toggle('active', tool === 'draw');
+            if (btnErase) btnErase.classList.toggle('active', tool === 'erase');
+        }
+
+        function applyHexToLiveCanvas(hex) {
+            if (!hex || hex.length < MATRIX_W * MATRIX_H * 6) return;
+            for (let p = 0; p < MATRIX_W * MATRIX_H; p++) {
+                const off = p * 6;
+                livePixels[p * 3]     = parseInt(hex.slice(off, off + 2), 16);
+                livePixels[p * 3 + 1] = parseInt(hex.slice(off + 2, off + 4), 16);
+                livePixels[p * 3 + 2] = parseInt(hex.slice(off + 4, off + 6), 16);
+                updatePegVisual(p);
+            }
+        }
+
+        function renderThumbFromHex(slot, hex) {
+            const canvas = document.getElementById(`slot-thumb-${slot}`);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#060911';
+            ctx.fillRect(0, 0, MATRIX_W, MATRIX_H);
+            if (!hex || hex.length < MATRIX_W * MATRIX_H * 6) return;
+            for (let row = 0; row < MATRIX_H; row++) {
+                for (let col = 0; col < MATRIX_W; col++) {
+                    const p = row * MATRIX_W + col;
+                    const off = p * 6;
+                    const r = parseInt(hex.slice(off, off + 2), 16);
+                    const g = parseInt(hex.slice(off + 2, off + 4), 16);
+                    const b = parseInt(hex.slice(off + 4, off + 6), 16);
+                    if (r || g || b) {
+                        ctx.fillStyle = `rgb(${r},${g},${b})`;
+                        ctx.fillRect(col, row, 1, 1);
+                    }
+                }
+            }
+        }
+
+        function renderThumbFromLive(slot) {
+            const canvas = document.getElementById(`slot-thumb-${slot}`);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#060911';
+            ctx.fillRect(0, 0, MATRIX_W, MATRIX_H);
+            for (let row = 0; row < MATRIX_H; row++) {
+                for (let col = 0; col < MATRIX_W; col++) {
+                    const base = (row * MATRIX_W + col) * 3;
+                    const r = livePixels[base], g = livePixels[base + 1], b = livePixels[base + 2];
+                    if (r || g || b) {
+                        ctx.fillStyle = `rgb(${r},${g},${b})`;
+                        ctx.fillRect(col, row, 1, 1);
+                    }
+                }
+            }
+        }
+
+        function setActiveSlotUI(slot) {
+            drawActiveSlot = slot;
+            for (let s = 0; s < NUM_SLOTS; s++) {
+                const card = document.getElementById(`slot-card-${s}`);
+                if (card) card.classList.toggle('active', s === slot);
+            }
+            const lbl = document.getElementById('active-slot-label');
+            if (lbl) lbl.innerText = `Slot ${slot + 1}`;
+            const btn = document.getElementById('save-slot-btn');
+            if (btn) btn.innerText = `Save to Slot ${slot + 1}`;
+        }
+
+        async function loadDrawingState() {
+            buildLiteBriteUI();
+            try {
+                const res = await fetch('/api/drawing');
+                if (!res.ok) return;
+                const data = await res.json();
+                drawingInitialized = true;
+                setActiveSlotUI(data.activeSlot || 0);
+                if (data.canvas) applyHexToLiveCanvas(data.canvas);
+                if (data.slots) {
+                    data.slots.forEach((hex, s) => renderThumbFromHex(s, hex));
+                }
+            } catch (err) {
+                console.error('Failed to load drawing state:', err);
+            }
+        }
+
+        async function clearDrawingCanvas() {
+            pendingPixels.clear();
+            livePixels.fill(0);
+            for (let p = 0; p < MATRIX_W * MATRIX_H; p++) updatePegVisual(p);
+            try {
+                await fetch('/api/drawing/clear', { method: 'POST' });
+            } catch (err) {
+                console.error('Failed to clear canvas:', err);
+            }
+        }
+
+        async function saveCurrentDrawing() {
+            await flushPendingPixels();
+            const feedback = document.getElementById('save-feedback');
+            try {
+                const res = await fetch('/api/drawing/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slot: drawActiveSlot })
+                });
+                if (res.ok) {
+                    renderThumbFromLive(drawActiveSlot);
+                    if (feedback) {
+                        feedback.innerText = `Saved to Slot ${drawActiveSlot + 1}!`;
+                        setTimeout(() => { feedback.innerText = ''; }, 2000);
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to save drawing:', err);
+            }
+        }
+
+        async function loadDrawingSlot(slot) {
+            await flushPendingPixels();
+            setActiveSlotUI(slot);
+            try {
+                const res = await fetch('/api/drawing/load', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slot })
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.canvas) applyHexToLiveCanvas(data.canvas);
+                fetchStatus();
+            } catch (err) {
+                console.error('Failed to load slot:', err);
+            }
+        }
+
+        buildLiteBriteUI();
 
         let isDraggingBrightness = false;
         let lastBrightnessInteraction = 0;
@@ -1116,17 +1943,21 @@ void init() {
         Serial.println("[WebManager] Failed to create status queue!");
     }
 
-    // 1. Serve root page
+    // 1. Serve root page in TCP-friendly chunks (prevents LwIP single-write stalls on large HTML)
     server.on("/", HTTP_GET, []() {
-        server.send_P(200, "text/html", INDEX_HTML);
+        sendChunked(200, "text/html", INDEX_HTML, strlen_P(INDEX_HTML));
     });
 
     // 2. Serve status JSON API
     server.on("/api/status", HTTP_GET, []() {
-        DynamicJsonDocument doc(1024);
-        doc["source"] = (LEDManager::getSource() == SOURCE_SOUND) ? "Sound" : "WiFi";
+        DynamicJsonDocument doc(2048);
+        bool isDrawing = LEDManager::isDrawingMode();
+        doc["drawingMode"] = isDrawing;
+        doc["activeSlot"] = DrawingManager::getActiveSlot();
         doc["mode"] = (int)LEDManager::getActiveMode();
-        doc["modeName"] = LEDManager::getModeName(LEDManager::getActiveMode());
+        doc["modeName"] = isDrawing
+                              ? (String("Drawing ") + String(DrawingManager::getActiveSlot() + 1))
+                              : String(LEDManager::getModeName(LEDManager::getActiveMode()));
         doc["brightness"] = LEDManager::getBrightness();
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
@@ -1134,8 +1965,13 @@ void init() {
         doc["volume"] = AudioProcessor::getVolumeEnvelope();
         
         JsonArray modes = doc.createNestedArray("modes");
+        JsonArray modeFullColors = doc.createNestedArray("modeFullColors");
+        JsonArray modeHues = doc.createNestedArray("modeHues");
         for (int i = 0; i < MODE_COUNT; i++) {
-            modes.add(LEDManager::getModeName((VisualizerMode)i));
+            VisualizerMode m = (VisualizerMode)i;
+            modes.add(LEDManager::getModeName(m));
+            modeFullColors.add(LEDManager::isModeFullColor(m));
+            modeHues.add(LEDManager::getModeHue(m));
         }
         
         String response;
@@ -1158,13 +1994,8 @@ void init() {
             bool onVal = doc["on"];
             setOn(onVal);
         }
-        if (doc.containsKey("source")) {
-            String srcStr = doc["source"];
-            if (srcStr == "Sound") {
-                LEDManager::setSource(SOURCE_SOUND);
-            } else if (srcStr == "WiFi") {
-                LEDManager::setSource(SOURCE_WIFI);
-            }
+        if (doc.containsKey("drawingMode")) {
+            LEDManager::setDrawingMode((bool)doc["drawingMode"]);
         }
         if (doc.containsKey("mode")) {
             int m = doc["mode"];
@@ -1188,135 +2019,125 @@ void init() {
             bool ac = doc["autoCycle"];
             LEDManager::setAutoCycle(ac);
         }
+        if (doc.containsKey("fullColor") || doc.containsKey("hue")) {
+            int targetMode = doc.containsKey("colorMode")
+                                 ? (int)doc["colorMode"]
+                                 : (int)LEDManager::getActiveMode();
+            if (targetMode >= 0 && targetMode < MODE_COUNT) {
+                VisualizerMode vm = (VisualizerMode)targetMode;
+                if (doc.containsKey("fullColor")) {
+                    LEDManager::setModeFullColor(vm, (bool)doc["fullColor"]);
+                }
+                if (doc.containsKey("hue")) {
+                    int h = doc["hue"];
+                    if (h >= 0 && h <= 255) {
+                        LEDManager::setModeHue(vm, (uint8_t)h);
+                    }
+                }
+            }
+        }
 
         server.send(200, "application/json", "{\"status\":\"success\"}");
         pushStatusToRemote();
     });
 
-    // -- diyHue Discovery Endpoint --
-    server.on("/detect", HTTP_GET, []() {
-        diyHueBridgeIp = server.client().remoteIP();
-        Serial.printf("[WebManager] Captured diyHue bridge IP: %s\n", diyHueBridgeIp.toString().c_str());
-        DynamicJsonDocument doc(512);
-        doc["name"] = "ESP32-C3 LED Matrix";
-        doc["protocol"] = "native_single";
-        doc["modelid"] = "LST002";
-        doc["type"] = "strip";
-        doc["mac"] = WiFi.macAddress();
-        doc["version"] = 1.0f;
-        
+    // 4. Lite-Brite Drawing API Endpoints
+    server.on("/api/drawing", HTTP_GET, []() {
         String response;
-        serializeJson(doc, response);
-        server.send(200, "application/json", response);
-        Serial.println("[WebManager] diyHue discovery scan received.");
+        response.reserve(10000);
+        response += "{\"activeSlot\":";
+        response += String(DrawingManager::getActiveSlot());
+        response += ",\"canvas\":\"";
+        appendHexBytes(response, DrawingManager::getLiveCanvas(), DRAWING_BYTES);
+        response += "\",\"slots\":[";
+        for (uint8_t s = 0; s < NUM_DRAWING_SLOTS; s++) {
+            if (s > 0) response += ',';
+            response += '"';
+            appendHexBytes(response, DrawingManager::getSlotData(s), DRAWING_BYTES);
+            response += '"';
+        }
+        response += "]}";
+        sendChunked(200, "application/json", response.c_str(), response.length());
     });
-    
-    // -- diyHue State Query Endpoint --
-    server.on("/state", HTTP_GET, []() {
-        diyHueBridgeIp = server.client().remoteIP();
-        DynamicJsonDocument doc(512);
-        doc["on"] = lightState.on;
-        doc["bri"] = lightState.bri;
-        doc["colormode"] = "xy";
-        JsonArray xy = doc.createNestedArray("xy");
-        xy.add(lightState.x);
-        xy.add(lightState.y);
-        
-        String response;
-        serializeJson(doc, response);
-        server.send(200, "application/json", response);
-    });
-    
-    // -- diyHue State Control Handlers --
-    auto handlePutState = []() {
-        diyHueBridgeIp = server.client().remoteIP();
+
+    server.on("/api/drawing/pixels", HTTP_POST, []() {
         String body = server.arg("plain");
-        DynamicJsonDocument doc(1024);
+        DynamicJsonDocument doc(4096);
         DeserializationError error = deserializeJson(doc, body);
-        
         if (error) {
-            server.send(400, "text/plain", "Invalid JSON body");
-            Serial.printf("[WebManager] diyHue JSON parse error: %s\n", error.c_str());
+            server.send(400, "text/plain", "Invalid JSON");
             return;
         }
-        
-        Serial.printf("[WebManager] diyHue State update: %s\n", body.c_str());
-        
-        bool changed = false;
-        
-        if (doc.containsKey("on")) {
-            bool val = doc["on"];
-            if (val != lightState.on) {
-                lightState.on = val;
-                changed = true;
-            }
+        if (!LEDManager::isDrawingMode()) {
+            LEDManager::setDrawingMode(true);
         }
-        if (doc.containsKey("bri")) {
-            uint8_t val = doc["bri"];
-            if (val != lightState.bri) {
-                lightState.bri = val;
-                changed = true;
+        JsonArray arr = doc["p"].as<JsonArray>();
+        for (JsonVariant item : arr) {
+            JsonArray px = item.as<JsonArray>();
+            if (px.size() >= 4) {
+                int idx = px[0];
+                int r = px[1];
+                int g = px[2];
+                int b = px[3];
+                if (idx >= 0 && idx < NUM_LEDS) {
+                    DrawingManager::setPixel((uint16_t)idx,
+                                             (uint8_t)constrain(r, 0, 255),
+                                             (uint8_t)constrain(g, 0, 255),
+                                             (uint8_t)constrain(b, 0, 255));
+                }
             }
-        }
-        
-        if (doc.containsKey("xy")) {
-            float valX = doc["xy"][0];
-            float valY = doc["xy"][1];
-            if (valX != lightState.x || valY != lightState.y) {
-                lightState.x = valX;
-                lightState.y = valY;
-                convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
-                changed = true;
-            }
-        } else if (doc.containsKey("hue") && doc.containsKey("sat")) {
-            uint16_t h = doc["hue"];
-            uint8_t s = doc["sat"];
-            uint8_t fastled_hue = (uint32_t)h * 255 / 65535;
-            CHSV hsv(fastled_hue, s, lightState.bri);
-            CRGB rgb;
-            hsv2rgb_rainbow(hsv, rgb);
-            if (rgb.r != lightState.r || rgb.g != lightState.g || rgb.b != lightState.b) {
-                lightState.r = rgb.r;
-                lightState.g = rgb.g;
-                lightState.b = rgb.b;
-                changed = true;
-            }
-        } else if (doc.containsKey("ct")) {
-            uint16_t ct = doc["ct"];
-            CRGB rgb = convertCtToRgb(ct);
-            uint8_t r_target = (rgb.r * lightState.bri) / 255;
-            uint8_t g_target = (rgb.g * lightState.bri) / 255;
-            uint8_t b_target = (rgb.b * lightState.bri) / 255;
-            if (r_target != lightState.r || g_target != lightState.g || b_target != lightState.b) {
-                lightState.r = r_target;
-                lightState.g = g_target;
-                lightState.b = b_target;
-                changed = true;
-            }
-        } else {
-            uint8_t r_target, g_target, b_target;
-            convertXyToRgb(lightState.x, lightState.y, lightState.bri, r_target, g_target, b_target);
-            if (r_target != lightState.r || g_target != lightState.g || b_target != lightState.b) {
-                lightState.r = r_target;
-                lightState.g = g_target;
-                lightState.b = b_target;
-                changed = true;
-            }
-        }
-        
-        Serial.printf("[WebManager] diyHue Parsed RGB color: R=%d, G=%d, B=%d (changed: %d)\n", 
-                      lightState.r, lightState.g, lightState.b, (int)changed);
-        
-        if (changed) {
-            newCommandReceived = true;
         }
         server.send(200, "application/json", "{\"status\":\"success\"}");
-        pushStatusToRemote();
-    };
-    
-    server.on("/state", HTTP_PUT, handlePutState);
-    server.on("/state", HTTP_POST, handlePutState);
-    
+    });
+
+    server.on("/api/drawing/clear", HTTP_POST, []() {
+        DrawingManager::clearCanvas();
+        server.send(200, "application/json", "{\"status\":\"success\"}");
+    });
+
+    server.on("/api/drawing/save", HTTP_POST, []() {
+        String body = server.arg("plain");
+        DynamicJsonDocument doc(256);
+        DeserializationError error = deserializeJson(doc, body);
+        if (error || !doc.containsKey("slot")) {
+            server.send(400, "text/plain", "Invalid JSON");
+            return;
+        }
+        int slot = doc["slot"];
+        if (slot < 0 || slot >= NUM_DRAWING_SLOTS) {
+            server.send(400, "text/plain", "Invalid slot");
+            return;
+        }
+        bool ok = DrawingManager::saveToSlot((uint8_t)slot);
+        server.send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"success\"}" : "{\"status\":\"error\"}");
+    });
+
+    server.on("/api/drawing/load", HTTP_POST, []() {
+        String body = server.arg("plain");
+        DynamicJsonDocument doc(256);
+        DeserializationError error = deserializeJson(doc, body);
+        if (error || !doc.containsKey("slot")) {
+            server.send(400, "text/plain", "Invalid JSON");
+            return;
+        }
+        int slot = doc["slot"];
+        if (slot < 0 || slot >= NUM_DRAWING_SLOTS) {
+            server.send(400, "text/plain", "Invalid slot");
+            return;
+        }
+        DrawingManager::loadSlot((uint8_t)slot);
+        LEDManager::setDrawingMode(true);
+
+        String response;
+        response.reserve(1600);
+        response += "{\"status\":\"success\",\"slot\":";
+        response += String(slot);
+        response += ",\"canvas\":\"";
+        appendHexBytes(response, DrawingManager::getLiveCanvas(), DRAWING_BYTES);
+        response += "\"}";
+        sendChunked(200, "application/json", response.c_str(), response.length());
+    });
+
     server.onNotFound([]() {
         server.send(404, "text/plain", "Not Found");
     });
@@ -1337,35 +2158,12 @@ void setOn(bool on) {
     systemOn = on;
 }
 
-bool isDiyHueOn() {
-    return lightState.on;
-}
-
-void getRgbColor(uint8_t& r, uint8_t& g, uint8_t& b) {
-    r = lightState.r;
-    g = lightState.g;
-    b = lightState.b;
-}
-
-uint8_t getBrightness() {
-    return lightState.bri;
-}
-
-bool hasNewCommand() {
-    return newCommandReceived;
-}
-
-void clearNewCommand() {
-    newCommandReceived = false;
-}
-
 void pushStatusToRemote() {
     if (WiFi.status() != WL_CONNECTED || statusQueue == NULL) {
         return;
     }
     
     DynamicJsonDocument doc(512);
-    doc["source"] = (LEDManager::getSource() == SOURCE_SOUND) ? "Sound" : "WiFi";
     doc["mode"] = (int)LEDManager::getActiveMode();
     doc["brightness"] = LEDManager::getBrightness();
     doc["gain"] = AudioProcessor::getGain();
@@ -1382,71 +2180,6 @@ void pushStatusToRemote() {
             free(queueMsg);
         }
     }
-}
-
-void syncStateWithDiyHue() {
-    if (diyHueBridgeIp == INADDR_NONE || diyHueBridgeIp == IPAddress(0, 0, 0, 0)) {
-        Serial.println("[WebManager] diyHue bridge IP not known yet. Cannot pull state.");
-        return;
-    }
-    
-    Serial.printf("[WebManager] Requesting state from diyHue bridge: %s...\n", diyHueBridgeIp.toString().c_str());
-    
-    HTTPClient http;
-    String url = "http://" + diyHueBridgeIp.toString() + "/api/diyhue/lights";
-    http.setTimeout(1500); // 1.5s timeout
-    http.begin(url);
-    
-    int httpCode = http.GET();
-    if (httpCode == HTTP_CODE_OK) {
-        String payload = http.getString();
-        DynamicJsonDocument doc(8192); // Lights list can be large, allocate enough memory
-        DeserializationError error = deserializeJson(doc, payload);
-        if (!error) {
-            JsonObject root = doc.as<JsonObject>();
-            String myMac = WiFi.macAddress();
-            myMac.replace(":", "");
-            myMac.toLowerCase();
-            
-            bool found = false;
-            for (JsonPair kv : root) {
-                JsonObject light = kv.value().as<JsonObject>();
-                if (light.containsKey("uniqueid")) {
-                    String uid = light["uniqueid"].as<String>();
-                    uid.replace(":", "");
-                    uid.toLowerCase();
-                    if (uid.indexOf(myMac) >= 0) {
-                        // Found our light!
-                        JsonObject state = light["state"].as<JsonObject>();
-                        if (state.containsKey("on")) {
-                            lightState.on = state["on"];
-                        }
-                        if (state.containsKey("bri")) {
-                            lightState.bri = state["bri"];
-                        }
-                        if (state.containsKey("xy")) {
-                            lightState.x = state["xy"][0];
-                            lightState.y = state["xy"][1];
-                            convertXyToRgb(lightState.x, lightState.y, lightState.bri, lightState.r, lightState.g, lightState.b);
-                        }
-                        Serial.printf("[WebManager] Synced state from diyHue: On=%d, Bri=%d, R=%d, G=%d, B=%d\n",
-                                      lightState.on, lightState.bri, lightState.r, lightState.g, lightState.b);
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (!found) {
-                Serial.println("[WebManager] My MAC not found in diyHue lights list.");
-            }
-        } else {
-            Serial.printf("[WebManager] Failed to parse diyHue lights JSON: %s\n", error.c_str());
-        }
-    } else {
-        Serial.printf("[WebManager] HTTP GET to diyHue failed, code: %d, error: %s\n", 
-                      httpCode, http.errorToString(httpCode).c_str());
-    }
-    http.end();
 }
 
 } // namespace WebManager

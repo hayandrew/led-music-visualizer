@@ -1,4 +1,5 @@
 #include "visualizers.h"
+#include "led_manager.h"
 #include "audio_processor.h"
 #include "project_config.h"
 #include <FastLED.h>
@@ -113,6 +114,9 @@ void drawMarioRun() {
         y_offset = y_offset / 2;
     }
 
+    bool fullColor = LEDManager::isActiveFullColor();
+    uint8_t customHue = LEDManager::getActiveHue();
+
     for (int row = 0; row < frame.height; row++) {
         int y_pixel = y_offset + (frame.height - 1 - row);
         if (y_pixel < 0 || y_pixel >= MATRIX_HEIGHT) continue;
@@ -125,11 +129,21 @@ void drawMarioRun() {
             if (pixelColorIdx == 0) continue; // Transparent
 
             CRGB color;
-            switch (pixelColorIdx) {
-                case 1: color = CRGB(192, 28, 12); break;     // Classic NES Red (Cap & Overalls)
-                case 2: color = CRGB(240, 156, 28); break;   // Classic NES Skin (Peach)
-                case 3: color = CRGB(80, 92, 12); break;    // Classic NES Brown (Shirt/Hair/Shoes)
-                default: color = CRGB::Black; break;
+            if (fullColor) {
+                switch (pixelColorIdx) {
+                    case 1: color = CRGB(192, 28, 12); break;     // Classic NES Red (Cap & Overalls)
+                    case 2: color = CRGB(240, 156, 28); break;    // Classic NES Skin (Peach)
+                    case 3: color = CRGB(80, 92, 12); break;      // Classic NES Brown (Shirt/Hair/Shoes)
+                    default: color = CRGB::Black; break;
+                }
+            } else {
+                // Tonal monochrome shading in the chosen hue to preserve sprite detail
+                switch (pixelColorIdx) {
+                    case 1: color = CHSV(customHue, 255, 255); break; // Cap & Overalls (vibrant)
+                    case 2: color = CHSV(customHue, 110, 235); break; // Face (light tint)
+                    case 3: color = CHSV(customHue, 255, 105); break; // Hair/Shirt/Shoes (deep shade)
+                    default: color = CRGB::Black; break;
+                }
             }
             leds[getLEDIndex(x_pixel, y_pixel)] = color;
         }

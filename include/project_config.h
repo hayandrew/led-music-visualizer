@@ -25,5 +25,13 @@
 #define AP_SSID "ESP32C3-Visualizer"
 #define AP_PASSWORD "12345678"
 
+// Time / NTP Configuration (POSIX TZ string, default: US Eastern)
+#ifndef TIMEZONE_POSIX
+#define TIMEZONE_POSIX "EST5EDT,M3.2.0,M11.1.0"
+#endif
+#define NTP_SERVER_1 "pool.ntp.org"
+#define NTP_SERVER_2 "time.nist.gov"
+#define NTP_SERVER_3 "time.google.com"
+
 #endif // CONFIG_H
 
