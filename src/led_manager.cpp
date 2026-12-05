@@ -13,6 +13,11 @@ static bool drawingModeEnabled = false;
 static bool modeFullColor[MODE_COUNT];
 static uint8_t modeHue[MODE_COUNT];
 static bool colorConfigInitialized = false;
+static uint8_t logicalBrightness = 51; // 20% on UI slider -> 20/255 hardware brightness
+
+static uint8_t scaleToHardwareBrightness(uint8_t logical) {
+    return (uint8_t)(((uint16_t)logical * MAX_HARDWARE_BRIGHTNESS + 127) / 255);
+}
 
 static void ensureColorConfigInit() {
     if (!colorConfigInitialized) {
@@ -43,9 +48,8 @@ void init() {
     // Initialize FastLED with GRB color order on LED_PIN
     FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, NUM_LEDS);
     
-    // Set a safe global brightness level (20 out of 255)
-    // to prevent drawing excessive current from a USB power source
-    FastLED.setBrightness(20);
+    // Set a safe startup brightness (logical 51/255 -> 20/255 hardware, capped at 40% max)
+    FastLED.setBrightness(scaleToHardwareBrightness(logicalBrightness));
     FastLED.clear();
     FastLED.show();
     
@@ -152,14 +156,15 @@ VisualizerMode getActiveMode() {
 }
 
 void setBrightness(uint8_t brightness, bool saveToPrefs) {
-    FastLED.setBrightness(brightness);
+    logicalBrightness = brightness;
+    FastLED.setBrightness(scaleToHardwareBrightness(logicalBrightness));
     if (saveToPrefs) {
-        SettingsManager::saveBrightness(brightness);
+        SettingsManager::saveBrightness(logicalBrightness);
     }
 }
 
 uint8_t getBrightness() {
-    return FastLED.getBrightness();
+    return logicalBrightness;
 }
 
 void setAutoCycle(bool enabled, bool saveToPrefs) {

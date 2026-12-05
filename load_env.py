@@ -1,6 +1,7 @@
+import gzip
 import os
 import socket
-from os.path import exists, join
+from os.path import exists, getmtime, join
 
 # SCons variables dynamically injected at runtime by PlatformIO
 Import = globals().get("Import")
@@ -42,6 +43,31 @@ for key in ["WIFI_SSID", "WIFI_PASS", "DEVICE_IP", "TIMEZONE_POSIX"]:
     else:
         if key not in ("DEVICE_IP", "TIMEZONE_POSIX"):
             print(f"--- load_env.py WARNING: {key} not found in environment or .env file ---")
+
+# Auto-generate gzipped Web UI header from web_ui/index.html
+web_ui_src = join(env.get("PROJECT_DIR"), "web_ui", "index.html")
+web_ui_hdr = join(env.get("PROJECT_DIR"), "include", "web_ui_gz.h")
+if exists(web_ui_src):
+    if not exists(web_ui_hdr) or getmtime(web_ui_src) > getmtime(web_ui_hdr):
+        raw_html = open(web_ui_src, "rb").read()
+        gz_bytes = gzip.compress(raw_html, compresslevel=9)
+        hex_lines = []
+        for i in range(0, len(gz_bytes), 16):
+            chunk = gz_bytes[i:i + 16]
+            hex_lines.append("    " + ", ".join(f"0x{b:02x}" for b in chunk))
+        header_content = (
+            "#ifndef WEB_UI_GZ_H\n"
+            "#define WEB_UI_GZ_H\n\n"
+            "#include <Arduino.h>\n\n"
+            f"static const size_t INDEX_HTML_GZ_LEN = {len(gz_bytes)};\n"
+            "static const uint8_t INDEX_HTML_GZ[] PROGMEM = {\n"
+            + ",\n".join(hex_lines)
+            + "\n};\n\n"
+            "#endif // WEB_UI_GZ_H\n"
+        )
+        with open(web_ui_hdr, "w") as out_f:
+            out_f.write(header_content)
+        print(f"--- load_env.py: Gzipped web_ui/index.html ({len(raw_html)} -> {len(gz_bytes)} bytes) ---")
 
 # Handle OTA specific environment updates
 if env.get("UPLOAD_PROTOCOL") == "espota":

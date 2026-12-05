@@ -9,6 +9,9 @@
 #define NUM_LEDS (MATRIX_WIDTH * MATRIX_HEIGHT)
 #define SERPENTINE true
 
+// Brightness Safety Cap: 100% on UI slider maps to 40% physical LED brightness (102 / 255)
+#define MAX_HARDWARE_BRIGHTNESS 102
+
 // Hardware Pins
 #define LED_PIN 2
 

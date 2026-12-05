@@ -11,7 +11,7 @@ namespace SettingsManager {
         preferences.begin("led-viz", false); // read/write mode
 
         uint8_t mode = preferences.getUChar("mode", (uint8_t)MODE_WHITE_WAVEFORM);
-        uint8_t brightness = preferences.getUChar("brightness", 20);
+        uint8_t brightness = preferences.getUChar("brightness", 51);
         bool autoCycle = preferences.getBool("autocycle", false);
         float gain = preferences.getFloat("gain", 0.7f);
         bool drawingMode = preferences.getBool("draw_mode", false);
