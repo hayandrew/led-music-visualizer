@@ -1184,23 +1184,66 @@
             return Math.min(100, Math.max(0, percent));
         }
 
+        let isFetchingStatus = false;
+        let inFlightCommands = 0;
+        let statusPollTimer = null;
+        let statusBackoffMs = 500;
+
+        async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                return await fetch(url, { ...options, signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        function scheduleStatusPoll(delayMs) {
+            if (statusPollTimer) {
+                clearTimeout(statusPollTimer);
+                statusPollTimer = null;
+            }
+            if (document.hidden) return;
+            statusPollTimer = setTimeout(fetchStatus, delayMs);
+        }
+
         async function fetchStatus() {
-            if (isPainting) return;
+            if (document.hidden || isPainting || isFetchingStatus || inFlightCommands > 0) {
+                scheduleStatusPoll(statusBackoffMs);
+                return;
+            }
+            isFetchingStatus = true;
             const requestTime = Date.now();
             try {
-                const res = await fetch(API_STATUS);
+                const res = await fetchWithTimeout(API_STATUS, {}, 3000);
                 if (!res.ok) throw new Error('API Error');
                 const data = await res.json();
                 
+                statusBackoffMs = 500;
                 document.getElementById('status-dot').className = 'status-dot';
                 document.getElementById('status-text').innerText = 'Connected';
                 
                 updateUI(data, requestTime);
             } catch (err) {
+                statusBackoffMs = 2000;
                 document.getElementById('status-dot').className = 'status-dot disconnected';
                 document.getElementById('status-text').innerText = 'Reconnecting...';
+            } finally {
+                isFetchingStatus = false;
+                scheduleStatusPoll(statusBackoffMs);
             }
         }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                statusBackoffMs = 500;
+                scheduleStatusPoll(50);
+            } else if (statusPollTimer) {
+                clearTimeout(statusPollTimer);
+                statusPollTimer = null;
+            }
+        });
 
         function updateUI(data, requestTime) {
             if (requestTime > lastTabInteraction && data.drawingMode !== undefined) {
@@ -1406,15 +1449,18 @@
         }
 
         async function postSettings(settings) {
+            inFlightCommands++;
             try {
-                await fetch(API_SETTINGS, {
+                await fetchWithTimeout(API_SETTINGS, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(settings)
-                });
-                fetchStatus();
+                }, 3000);
             } catch (err) {
                 console.error('Failed to post settings:', err);
+            } finally {
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
+                scheduleStatusPoll(100);
             }
         }
 
@@ -1577,22 +1623,32 @@
             }
         }
 
+        let isFlushingPixels = false;
+
         async function flushPendingPixels() {
             if (pixelFlushTimer) {
                 clearTimeout(pixelFlushTimer);
                 pixelFlushTimer = null;
             }
-            if (pendingPixels.size === 0) return;
+            if (isFlushingPixels || pendingPixels.size === 0) return;
+            isFlushingPixels = true;
+            inFlightCommands++;
             const batch = Array.from(pendingPixels.values());
             pendingPixels.clear();
             try {
-                await fetch('/api/drawing/pixels', {
+                await fetchWithTimeout('/api/drawing/pixels', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ p: batch })
-                });
+                }, 3000);
             } catch (err) {
                 console.error('Failed to send drawing pixels:', err);
+            } finally {
+                isFlushingPixels = false;
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
+                if (pendingPixels.size > 0) {
+                    pixelFlushTimer = setTimeout(flushPendingPixels, 20);
+                }
             }
         }
 
@@ -1726,8 +1782,9 @@
 
         async function loadDrawingState() {
             buildLiteBriteUI();
+            inFlightCommands++;
             try {
-                const res = await fetch('/api/drawing');
+                const res = await fetchWithTimeout('/api/drawing', {}, 4000);
                 if (!res.ok) return;
                 const data = await res.json();
                 drawingInitialized = true;
@@ -1738,6 +1795,8 @@
                 }
             } catch (err) {
                 console.error('Failed to load drawing state:', err);
+            } finally {
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
             }
         }
 
@@ -1745,22 +1804,26 @@
             pendingPixels.clear();
             livePixels.fill(0);
             for (let p = 0; p < MATRIX_W * MATRIX_H; p++) updatePegVisual(p);
+            inFlightCommands++;
             try {
-                await fetch('/api/drawing/clear', { method: 'POST' });
+                await fetchWithTimeout('/api/drawing/clear', { method: 'POST' }, 3000);
             } catch (err) {
                 console.error('Failed to clear canvas:', err);
+            } finally {
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
             }
         }
 
         async function saveCurrentDrawing() {
             await flushPendingPixels();
             const feedback = document.getElementById('save-feedback');
+            inFlightCommands++;
             try {
-                const res = await fetch('/api/drawing/save', {
+                const res = await fetchWithTimeout('/api/drawing/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ slot: drawActiveSlot })
-                });
+                }, 4000);
                 if (res.ok) {
                     renderThumbFromLive(drawActiveSlot);
                     if (feedback) {
@@ -1770,24 +1833,29 @@
                 }
             } catch (err) {
                 console.error('Failed to save drawing:', err);
+            } finally {
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
             }
         }
 
         async function loadDrawingSlot(slot) {
             await flushPendingPixels();
             setActiveSlotUI(slot);
+            inFlightCommands++;
             try {
-                const res = await fetch('/api/drawing/load', {
+                const res = await fetchWithTimeout('/api/drawing/load', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ slot })
-                });
+                }, 4000);
                 if (!res.ok) return;
                 const data = await res.json();
                 if (data.canvas !== undefined) applyHexToLiveCanvas(data.canvas);
-                fetchStatus();
             } catch (err) {
                 console.error('Failed to load slot:', err);
+            } finally {
+                inFlightCommands = Math.max(0, inFlightCommands - 1);
+                scheduleStatusPoll(100);
             }
         }
 
@@ -1852,7 +1920,6 @@
         }
 
         fetchStatus();
-        setInterval(fetchStatus, 250);
     </script>
 </body>
 </html>

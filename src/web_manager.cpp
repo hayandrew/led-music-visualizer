@@ -18,6 +18,7 @@ static QueueHandle_t statusQueue = NULL;
 static void sendChunkedBytes(int code, const char* contentType, const uint8_t* data, size_t totalLen, bool gzipped = false) {
     WiFiClient client = server.client();
     client.setNoDelay(true);
+    client.setTimeout(1); // Never block the LED loop for 5-10s on a dead client
 
     if (gzipped) {
         server.sendHeader("Content-Encoding", "gzip");
@@ -107,16 +108,23 @@ void init() {
         sendChunkedBytes(200, "text/html", INDEX_HTML_GZ, INDEX_HTML_GZ_LEN, true);
     });
 
-    // 2. Serve status JSON API
+    // 2. Serve status JSON API (zero-heap stack serialization to prevent fragmentation)
     server.on("/api/status", HTTP_GET, []() {
-        DynamicJsonDocument doc(2048);
+        WiFiClient client = server.client();
+        client.setNoDelay(true);
+        client.setTimeout(1);
+
+        StaticJsonDocument<1536> doc;
         bool isDrawing = LEDManager::isDrawingMode();
+        char drawName[16];
+        if (isDrawing) {
+            snprintf(drawName, sizeof(drawName), "Drawing %u", (unsigned)(DrawingManager::getActiveSlot() + 1));
+        }
+
         doc["drawingMode"] = isDrawing;
         doc["activeSlot"] = DrawingManager::getActiveSlot();
         doc["mode"] = (int)LEDManager::getActiveMode();
-        doc["modeName"] = isDrawing
-                              ? (String("Drawing ") + String(DrawingManager::getActiveSlot() + 1))
-                              : String(LEDManager::getModeName(LEDManager::getActiveMode()));
+        doc["modeName"] = isDrawing ? drawName : LEDManager::getModeName(LEDManager::getActiveMode());
         doc["brightness"] = LEDManager::getBrightness();
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
@@ -133,13 +141,17 @@ void init() {
             modeHues.add(LEDManager::getModeHue(m));
         }
 
-        String response;
-        serializeJson(doc, response);
-        server.send(200, "application/json", response);
+        static char outBuf[1024];
+        size_t len = serializeJson(doc, outBuf, sizeof(outBuf));
+        server.send_P(200, "application/json", outBuf, len);
     });
 
     // 3. Handle settings updates API
     server.on("/api/settings", HTTP_POST, []() {
+        WiFiClient client = server.client();
+        client.setNoDelay(true);
+        client.setTimeout(1);
+
         String body = server.arg("plain");
         DynamicJsonDocument doc(512);
         DeserializationError error = deserializeJson(doc, body);

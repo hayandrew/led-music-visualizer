@@ -24,9 +24,10 @@
 #define I2S_SAMPLE_RATE 16000  // 16kHz sampling rate
 #define I2S_BUFFER_SIZE 256    // Number of samples per DMA read block
 
-// Wi-Fi AP Settings
+// Wi-Fi & mDNS Settings
 #define AP_SSID "ESP32C3-Visualizer"
 #define AP_PASSWORD "12345678"
+#define MDNS_HOSTNAME "aurora"
 
 // Time / NTP Configuration (POSIX TZ string, default: US Eastern)
 #ifndef TIMEZONE_POSIX

@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <ArduinoOTA.h>
 #include <esp_wifi.h>
 #include <esp_sleep.h>
@@ -12,12 +13,25 @@
 #include "settings_manager.h"
 
 static bool ntpInitialized = false;
+static bool mdnsInitialized = false;
 
 void initTimeSync() {
   if (!ntpInitialized) {
     configTzTime(TIMEZONE_POSIX, NTP_SERVER_1, NTP_SERVER_2, NTP_SERVER_3);
     ntpInitialized = true;
     Serial.printf("[Time] NTP sync started (TZ: %s)\n", TIMEZONE_POSIX);
+  }
+}
+
+void initMdns() {
+  if (!mdnsInitialized && WiFi.status() == WL_CONNECTED) {
+    if (MDNS.begin(MDNS_HOSTNAME)) {
+      MDNS.addService("http", "tcp", 80);
+      mdnsInitialized = true;
+      Serial.printf("[mDNS] Responder started: http://%s.local\n", MDNS_HOSTNAME);
+    } else {
+      Serial.println("[mDNS] Failed to start responder!");
+    }
   }
 }
 
@@ -72,8 +86,9 @@ void setup() {
   // Initialize LEDs via Manager early so we can draw status on connection failure/boot
   LEDManager::init();
 
-  // Configure static IP to speed up connection and match reference setup
+  // Configure static IP and hostname to speed up connection and enable aurora.local
   WiFi.mode(WIFI_STA);
+  WiFi.setHostname(MDNS_HOSTNAME);
   WiFi.setAutoReconnect(true);
   IPAddress local_IP(192, 168, 68, 50);
   #if defined(DEVICE_IP)
@@ -141,7 +156,7 @@ void setup() {
 
   // Set up OTA port (default is 3232, but standard is fine)
   ArduinoOTA.setPort(3232);
-  ArduinoOTA.setHostname("esp32c3-visualizer");
+  ArduinoOTA.setHostname(MDNS_HOSTNAME);
 
   // Configure ArduinoOTA event callbacks
   ArduinoOTA.onStart([]() {
@@ -190,6 +205,7 @@ void setup() {
 
   ArduinoOTA.begin();
   Serial.println("[OTA] OTA Services Ready.");
+  initMdns();
 
   // Initialize I2S Audio Processor
   AudioProcessor::init();
@@ -317,6 +333,7 @@ void loop() {
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
     initTimeSync();
+    initMdns();
     wasConnected = true;
   } else if (!isConnected && wasConnected) {
     Serial.println("\n[WiFi] Connection lost!");
