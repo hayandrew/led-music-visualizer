@@ -73,6 +73,11 @@ namespace LEDManager {
     // Clock time format (false = 12H, true = 24H)
     bool isClock24Hour();
     void setClock24Hour(bool enabled, bool saveToPrefs = true);
+
+    // Timezone configuration (tzId = "auto" or IANA zone ID, tzPosix = POSIX TZ string)
+    const char* getTimezoneId();
+    const char* getTimezonePosix();
+    void setTimezone(const char* tzId, const char* tzPosix, bool saveToPrefs = true);
 }
 
 #endif // LED_MANAGER_H

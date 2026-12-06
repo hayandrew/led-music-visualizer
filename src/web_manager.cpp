@@ -162,6 +162,8 @@ void init() {
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
         doc["clock24Hour"] = LEDManager::isClock24Hour();
+        doc["tzId"] = LEDManager::getTimezoneId();
+        doc["tzPosix"] = LEDManager::getTimezonePosix();
         doc["on"] = systemOn;
         doc["volume"] = AudioProcessor::getLiveVolumeEnvelope();
 
@@ -229,6 +231,13 @@ void init() {
         }
         if (doc.containsKey("clock24Hour")) {
             LEDManager::setClock24Hour((bool)doc["clock24Hour"]);
+        }
+        if (doc.containsKey("tzId") && doc.containsKey("tzPosix")) {
+            const char* tzId = doc["tzId"] | "";
+            const char* tzPosix = doc["tzPosix"] | "";
+            if (tzId[0] != '\0' && tzPosix[0] != '\0') {
+                LEDManager::setTimezone(tzId, tzPosix);
+            }
         }
         if (doc.containsKey("fullColor") || doc.containsKey("hue")) {
             int targetMode = doc.containsKey("colorMode")

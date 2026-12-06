@@ -17,9 +17,10 @@ static bool mdnsInitialized = false;
 
 void initTimeSync() {
   if (!ntpInitialized) {
-    configTzTime(TIMEZONE_POSIX, NTP_SERVER_1, NTP_SERVER_2, NTP_SERVER_3);
+    const char* tz = LEDManager::getTimezonePosix();
+    configTzTime(tz, NTP_SERVER_1, NTP_SERVER_2, NTP_SERVER_3);
     ntpInitialized = true;
-    Serial.printf("[Time] NTP sync started (TZ: %s)\n", TIMEZONE_POSIX);
+    Serial.printf("[Time] NTP sync started (TZ: %s)\n", tz);
   }
 }
 

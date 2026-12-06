@@ -17,6 +17,8 @@ namespace SettingsManager {
         bool drawingMode = preferences.getBool("draw_mode", false);
         bool animatedMode = preferences.getBool("anim_mode", false);
         bool clock24Hour = preferences.getBool("clock_24h", false);
+        String tzId = preferences.getString("tz_id", "auto");
+        String tzPosix = preferences.getString("tz_posix", TIMEZONE_POSIX);
 
         uint8_t savedFullColor[MODE_COUNT];
         uint8_t savedHue[MODE_COUNT];
@@ -43,6 +45,7 @@ namespace SettingsManager {
         LEDManager::setBrightness(brightness, false);
         LEDManager::setAutoCycle(autoCycle, false);
         LEDManager::setClock24Hour(clock24Hour, false);
+        LEDManager::setTimezone(tzId.c_str(), tzPosix.c_str(), false);
         AudioProcessor::setGain(gain, false);
         for (int i = 0; i < MODE_COUNT; i++) {
             LEDManager::setModeFullColor((VisualizerMode)i, savedFullColor[i] != 0, false);
@@ -115,5 +118,13 @@ namespace SettingsManager {
         preferences.putBool("clock_24h", enabled);
         preferences.end();
         Serial.printf("[Settings] Clock format saved: %s\n", enabled ? "24H" : "12H");
+    }
+
+    void saveTimezone(const char* tzId, const char* tzPosix) {
+        preferences.begin("led-viz", false);
+        preferences.putString("tz_id", tzId);
+        preferences.putString("tz_posix", tzPosix);
+        preferences.end();
+        Serial.printf("[Settings] Timezone saved: %s (%s)\n", tzId, tzPosix);
     }
 }

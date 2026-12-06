@@ -17,6 +17,7 @@ namespace SettingsManager {
     void saveDrawingMode(bool enabled);
     void saveAnimatedMode(bool enabled);
     void saveClock24Hour(bool enabled);
+    void saveTimezone(const char* tzId, const char* tzPosix);
 }
 
 #endif // SETTINGS_MANAGER_H

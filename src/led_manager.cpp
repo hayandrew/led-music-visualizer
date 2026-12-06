@@ -6,6 +6,9 @@
 #include "audio_processor.h"
 #include <FastLED.h>
 #include <WiFi.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
 
 CRGB leds[NUM_LEDS];
 static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
@@ -13,6 +16,8 @@ static bool autoCycleEnabled = false;
 static bool drawingModeEnabled = false;
 static bool animatedModeEnabled = false;
 static bool clock24HourEnabled = false;
+static char timezoneId[48] = "auto";
+static char timezonePosix[64] = TIMEZONE_POSIX;
 static bool modeFullColor[MODE_COUNT];
 static uint8_t modeHue[MODE_COUNT];
 static bool colorConfigInitialized = false;
@@ -286,6 +291,34 @@ void setClock24Hour(bool enabled, bool saveToPrefs) {
         if (saveToPrefs) {
             SettingsManager::saveClock24Hour(enabled);
         }
+    }
+}
+
+const char* getTimezoneId() {
+    return timezoneId;
+}
+
+const char* getTimezonePosix() {
+    return timezonePosix;
+}
+
+void setTimezone(const char* tzId, const char* tzPosix, bool saveToPrefs) {
+    if (tzId == nullptr || tzId[0] == '\0' || tzPosix == nullptr || tzPosix[0] == '\0') {
+        return;
+    }
+
+    bool changed = (strncmp(timezoneId, tzId, sizeof(timezoneId)) != 0) ||
+                   (strncmp(timezonePosix, tzPosix, sizeof(timezonePosix)) != 0);
+
+    strlcpy(timezoneId, tzId, sizeof(timezoneId));
+    strlcpy(timezonePosix, tzPosix, sizeof(timezonePosix));
+
+    setenv("TZ", timezonePosix, 1);
+    tzset();
+
+    Serial.printf("[Time] Timezone applied: %s (%s)\n", timezoneId, timezonePosix);
+    if (saveToPrefs && changed) {
+        SettingsManager::saveTimezone(timezoneId, timezonePosix);
     }
 }
 

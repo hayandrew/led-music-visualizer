@@ -837,6 +837,34 @@
             box-shadow: 0 0 14px rgba(var(--accent-primary-rgb), 0.45);
         }
 
+        .tz-select {
+            background: rgba(11, 15, 25, 0.85);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 500;
+            width: 100%;
+            cursor: pointer;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .tz-select:hover {
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .tz-select:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+        }
+
+        .tz-select option {
+            background: #0f172a;
+            color: var(--text-main);
+        }
+
         /* --- Visualizer Mode Cards Grid --- */
         .modes-grid {
             display: grid;
@@ -1554,6 +1582,16 @@
                         <button type="button" role="radio" id="clock-fmt-24h" class="segmented-option" aria-checked="false" tabindex="-1" onclick="setClock24Hour(true)">24H</button>
                     </div>
                 </div>
+
+                <div class="control-row" id="timezone-container">
+                    <div class="control-label">
+                        <label for="timezone-select">Timezone</label>
+                        <span id="tz-subtitle" style="font-size: 0.78rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--accent-secondary);">Detecting...</span>
+                    </div>
+                    <select id="timezone-select" class="tz-select" onchange="onTimezoneChange(this.value)">
+                        <option value="auto">Detect from browser</option>
+                    </select>
+                </div>
             </section>
         </main>
 
@@ -1855,6 +1893,10 @@
 
             if (data.clock24Hour !== undefined && requestTime > lastClockFormatInteraction) {
                 updateClockFormatUI(Boolean(data.clock24Hour));
+            }
+
+            if (data.tzId !== undefined && requestTime > lastTimezoneInteraction) {
+                syncTimezoneFromStatus(data.tzId, data.tzPosix || '');
             }
 
             if (requestTime > lastPowerInteraction) {
@@ -2606,6 +2648,159 @@
             }
         }
 
+        // --- Timezone Selector & Browser Detection ---
+        const TIMEZONE_OPTIONS = [
+            { id: 'America/New_York', label: 'Eastern Time (New York, Toronto)', posix: 'EST5EDT,M3.2.0,M11.1.0' },
+            { id: 'America/Chicago', label: 'Central Time (Chicago, Winnipeg)', posix: 'CST6CDT,M3.2.0,M11.1.0' },
+            { id: 'America/Denver', label: 'Mountain Time (Denver, Edmonton)', posix: 'MST7MDT,M3.2.0,M11.1.0' },
+            { id: 'America/Phoenix', label: 'Arizona (Phoenix, no DST)', posix: 'MST7' },
+            { id: 'America/Los_Angeles', label: 'Pacific Time (Los Angeles, Vancouver)', posix: 'PST8PDT,M3.2.0,M11.1.0' },
+            { id: 'America/Anchorage', label: 'Alaska Time (Anchorage)', posix: 'AKST9AKDT,M3.2.0,M11.1.0' },
+            { id: 'Pacific/Honolulu', label: 'Hawaii (Honolulu)', posix: 'HST10' },
+            { id: 'America/Halifax', label: 'Atlantic Time (Halifax)', posix: 'AST4ADT,M3.2.0,M11.1.0' },
+            { id: 'America/St_Johns', label: 'Newfoundland (St. John\'s)', posix: 'NST3:30NDT,M3.2.0,M11.1.0' },
+            { id: 'America/Mexico_City', label: 'Mexico City', posix: 'CST6' },
+            { id: 'America/Sao_Paulo', label: 'Sao Paulo (BRT)', posix: '<-03>3' },
+            { id: 'UTC', label: 'UTC (Coordinated Universal Time)', posix: 'UTC0' },
+            { id: 'Europe/London', label: 'UK / Ireland (London, Dublin)', posix: 'GMT0BST,M3.5.0/1,M10.5.0' },
+            { id: 'Europe/Paris', label: 'Central Europe (Paris, Berlin, Rome)', posix: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+            { id: 'Europe/Athens', label: 'Eastern Europe (Athens, Helsinki)', posix: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+            { id: 'Asia/Dubai', label: 'Gulf (Dubai)', posix: '<+04>-4' },
+            { id: 'Asia/Kolkata', label: 'India (Kolkata)', posix: 'IST-5:30' },
+            { id: 'Asia/Singapore', label: 'Singapore / China / Hong Kong', posix: '<+08>-8' },
+            { id: 'Asia/Tokyo', label: 'Japan / Korea (Tokyo, Seoul)', posix: 'JST-9' },
+            { id: 'Australia/Sydney', label: 'Australia Eastern (Sydney, Melbourne)', posix: 'AEST-10AEDT,M10.1.0,M4.1.0/3' },
+            { id: 'Australia/Brisbane', label: 'Australia Queensland (Brisbane)', posix: 'AEST-10' },
+            { id: 'Australia/Adelaide', label: 'Australia Central (Adelaide)', posix: 'ACST-9:30ACDT,M10.1.0,M4.1.0/3' },
+            { id: 'Australia/Perth', label: 'Australia Western (Perth)', posix: 'AWST-8' },
+            { id: 'Pacific/Auckland', label: 'New Zealand (Auckland)', posix: 'NZST-12NZDT,M9.5.0,M4.1.0/3' }
+        ];
+
+        const IANA_POSIX_ALIASES = {
+            'US/Eastern': 'EST5EDT,M3.2.0,M11.1.0',
+            'America/Toronto': 'EST5EDT,M3.2.0,M11.1.0',
+            'America/Detroit': 'EST5EDT,M3.2.0,M11.1.0',
+            'America/Montreal': 'EST5EDT,M3.2.0,M11.1.0',
+            'America/Indiana/Indianapolis': 'EST5EDT,M3.2.0,M11.1.0',
+            'US/Central': 'CST6CDT,M3.2.0,M11.1.0',
+            'America/Winnipeg': 'CST6CDT,M3.2.0,M11.1.0',
+            'US/Mountain': 'MST7MDT,M3.2.0,M11.1.0',
+            'America/Edmonton': 'MST7MDT,M3.2.0,M11.1.0',
+            'US/Arizona': 'MST7',
+            'US/Pacific': 'PST8PDT,M3.2.0,M11.1.0',
+            'America/Vancouver': 'PST8PDT,M3.2.0,M11.1.0',
+            'US/Alaska': 'AKST9AKDT,M3.2.0,M11.1.0',
+            'US/Hawaii': 'HST10',
+            'Etc/UTC': 'UTC0',
+            'Etc/GMT': 'UTC0',
+            'Europe/Dublin': 'GMT0BST,M3.5.0/1,M10.5.0',
+            'Europe/Lisbon': 'WET0WEST,M3.5.0/1,M10.5.0',
+            'Europe/Berlin': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Amsterdam': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Madrid': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Rome': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Zurich': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Warsaw': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Stockholm': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Brussels': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Vienna': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Prague': 'CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Helsinki': 'EET-2EEST,M3.5.0/3,M10.5.0/4',
+            'Europe/Bucharest': 'EET-2EEST,M3.5.0/3,M10.5.0/4',
+            'Asia/Shanghai': '<+08>-8',
+            'Asia/Hong_Kong': '<+08>-8',
+            'Asia/Taipei': '<+08>-8',
+            'Asia/Seoul': 'KST-9',
+            'Australia/Melbourne': 'AEST-10AEDT,M10.1.0,M4.1.0/3'
+        };
+
+        function offsetMinutesToPosix(offsetMin) {
+            // JS getTimezoneOffset() is UTC - local in minutes (same sign convention as POSIX)
+            const sign = offsetMin < 0 ? '-' : '';
+            const absMin = Math.abs(Math.round(offsetMin));
+            const hrs = Math.floor(absMin / 60);
+            const mins = absMin % 60;
+            return mins > 0 ? `UTC${sign}${hrs}:${String(mins).padStart(2, '0')}` : `UTC${sign}${hrs}`;
+        }
+
+        function detectBrowserTimezone() {
+            let iana = '';
+            try {
+                iana = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            } catch (e) {
+                iana = '';
+            }
+
+            const preset = TIMEZONE_OPTIONS.find((opt) => opt.id === iana);
+            if (preset) {
+                return { iana, posix: preset.posix };
+            }
+            if (iana && IANA_POSIX_ALIASES[iana]) {
+                return { iana, posix: IANA_POSIX_ALIASES[iana] };
+            }
+            const posix = offsetMinutesToPosix(new Date().getTimezoneOffset());
+            return { iana: iana || posix, posix };
+        }
+
+        function buildTimezoneSelect() {
+            const select = document.getElementById('timezone-select');
+            if (!select || select.options.length > 1) return;
+            TIMEZONE_OPTIONS.forEach((opt) => {
+                const el = document.createElement('option');
+                el.value = opt.id;
+                el.textContent = opt.label;
+                select.appendChild(el);
+            });
+            updateTimezoneSubtitle('auto');
+        }
+
+        function updateTimezoneSubtitle(tzId) {
+            const sub = document.getElementById('tz-subtitle');
+            if (!sub) return;
+            if (tzId === 'auto') {
+                const detected = detectBrowserTimezone();
+                sub.innerText = `Detected: ${detected.iana}`;
+            } else {
+                sub.innerText = tzId;
+            }
+        }
+
+        let lastTimezoneInteraction = 0;
+        let browserTzAutoSynced = false;
+
+        function syncTimezoneFromStatus(tzId, serverPosix) {
+            const select = document.getElementById('timezone-select');
+            const validValue = (tzId === 'auto' || TIMEZONE_OPTIONS.some((o) => o.id === tzId)) ? tzId : 'auto';
+            if (select && select.value !== validValue) {
+                select.value = validValue;
+            }
+            updateTimezoneSubtitle(validValue);
+
+            if (validValue === 'auto' && !browserTzAutoSynced) {
+                browserTzAutoSynced = true;
+                const detected = detectBrowserTimezone();
+                if (detected.posix && detected.posix !== serverPosix) {
+                    lastTimezoneInteraction = Date.now();
+                    postSettings({ tzId: 'auto', tzPosix: detected.posix });
+                }
+            }
+        }
+
+        function onTimezoneChange(tzId) {
+            lastTimezoneInteraction = Date.now();
+            updateTimezoneSubtitle(tzId);
+            if (tzId === 'auto') {
+                browserTzAutoSynced = true;
+                const detected = detectBrowserTimezone();
+                postSettings({ tzId: 'auto', tzPosix: detected.posix });
+                return;
+            }
+            const opt = TIMEZONE_OPTIONS.find((o) => o.id === tzId);
+            if (opt) {
+                postSettings({ tzId: opt.id, tzPosix: opt.posix });
+            }
+        }
+
         function updatePowerUI(on) {
             isSystemOn = on;
             const btn = document.getElementById('power-button');
@@ -2627,6 +2822,7 @@
 
         // --- Init ---
         buildLiteBriteUI();
+        buildTimezoneSelect();
         navigateTo(parsePageFromHash(), { pushHash: false, animate: false, focus: false, force: true });
         fetchStatus();
     </script>
