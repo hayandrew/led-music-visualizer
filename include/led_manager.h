@@ -69,6 +69,10 @@ namespace LEDManager {
     // Animated (sound-ignoring) mode toggle
     bool isAnimatedMode();
     void setAnimatedMode(bool enabled, bool saveToPrefs = true);
+
+    // Clock time format (false = 12H, true = 24H)
+    bool isClock24Hour();
+    void setClock24Hour(bool enabled, bool saveToPrefs = true);
 }
 
 #endif // LED_MANAGER_H

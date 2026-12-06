@@ -161,6 +161,7 @@ void init() {
         doc["brightness"] = LEDManager::getBrightness();
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
+        doc["clock24Hour"] = LEDManager::isClock24Hour();
         doc["on"] = systemOn;
         doc["volume"] = AudioProcessor::getLiveVolumeEnvelope();
 
@@ -225,6 +226,9 @@ void init() {
         if (doc.containsKey("autoCycle")) {
             bool ac = doc["autoCycle"];
             LEDManager::setAutoCycle(ac);
+        }
+        if (doc.containsKey("clock24Hour")) {
+            LEDManager::setClock24Hour((bool)doc["clock24Hour"]);
         }
         if (doc.containsKey("fullColor") || doc.containsKey("hue")) {
             int targetMode = doc.containsKey("colorMode")

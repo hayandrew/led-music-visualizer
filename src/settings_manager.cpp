@@ -16,6 +16,7 @@ namespace SettingsManager {
         float gain = preferences.getFloat("gain", 0.7f);
         bool drawingMode = preferences.getBool("draw_mode", false);
         bool animatedMode = preferences.getBool("anim_mode", false);
+        bool clock24Hour = preferences.getBool("clock_24h", false);
 
         uint8_t savedFullColor[MODE_COUNT];
         uint8_t savedHue[MODE_COUNT];
@@ -41,6 +42,7 @@ namespace SettingsManager {
         LEDManager::setMode((VisualizerMode)mode, false);
         LEDManager::setBrightness(brightness, false);
         LEDManager::setAutoCycle(autoCycle, false);
+        LEDManager::setClock24Hour(clock24Hour, false);
         AudioProcessor::setGain(gain, false);
         for (int i = 0; i < MODE_COUNT; i++) {
             LEDManager::setModeFullColor((VisualizerMode)i, savedFullColor[i] != 0, false);
@@ -106,5 +108,12 @@ namespace SettingsManager {
         preferences.putBool("anim_mode", enabled);
         preferences.end();
         Serial.printf("[Settings] Animated mode saved: %s\n", enabled ? "ON" : "OFF");
+    }
+
+    void saveClock24Hour(bool enabled) {
+        preferences.begin("led-viz", false);
+        preferences.putBool("clock_24h", enabled);
+        preferences.end();
+        Serial.printf("[Settings] Clock format saved: %s\n", enabled ? "24H" : "12H");
     }
 }

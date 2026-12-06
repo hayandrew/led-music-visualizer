@@ -89,6 +89,11 @@ const uint8_t* getSlotData(uint8_t slot) {
 bool saveToSlot(uint8_t slot) {
     if (slot >= NUM_DRAWING_SLOTS) return false;
 
+    if (slotSaved[slot] && activeSlot == slot &&
+        memcmp(savedSlots[slot], liveCanvas, DRAWING_BYTES) == 0) {
+        return true;
+    }
+
     memcpy(savedSlots[slot], liveCanvas, DRAWING_BYTES);
     slotSaved[slot] = true;
     activeSlot = slot;

@@ -16,11 +16,21 @@
             --accent-secondary-rgb: 6, 182, 212;
             --accent-pink: #ec4899;
             --accent-pink-rgb: 236, 72, 153;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
             --card-bg: rgba(22, 28, 45, 0.45);
             --card-border: rgba(255, 255, 255, 0.06);
             --card-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
             --text-main: #f8fafc;
             --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
         }
 
         body {
@@ -29,7 +39,7 @@
             color: var(--text-main);
             min-height: 100vh;
             margin: 0;
-            padding: 20px;
+            padding: 18px 20px 28px;
             display: flex;
             justify-content: center;
             align-items: flex-start;
@@ -40,93 +50,142 @@
             width: 8px;
         }
         ::-webkit-scrollbar-track {
-            background: rgba(0,0,0,0.1);
+            background: rgba(0, 0, 0, 0.1);
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,0.1);
+            background: rgba(255, 255, 255, 0.1);
             border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255,255,255,0.2);
+            background: rgba(255, 255, 255, 0.2);
         }
 
-        .container {
+        .app-shell {
             width: 100%;
             max-width: 900px;
             display: flex;
             flex-direction: column;
             gap: 20px;
-            margin-top: 110px;
-            animation: fadeIn 0.8s ease-out;
         }
 
-        @media (max-width: 768px) {
-            .container {
-                margin-top: 190px;
+        /* --- View Transitions --- */
+        .sticky-header {
+            view-transition-name: site-header;
+        }
+
+        .page-viewport {
+            view-transition-name: page-content;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0;
+        }
+
+        @keyframes vt-slide-to-left {
+            to { transform: translateX(-28px); opacity: 0; }
+        }
+        @keyframes vt-slide-from-right {
+            from { transform: translateX(28px); opacity: 0; }
+        }
+        @keyframes vt-slide-to-right {
+            to { transform: translateX(28px); opacity: 0; }
+        }
+        @keyframes vt-slide-from-left {
+            from { transform: translateX(-28px); opacity: 0; }
+        }
+
+        ::view-transition-group(page-content) {
+            animation-duration: 0.24s;
+            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        html:active-view-transition-type(forward)::view-transition-old(page-content) {
+            animation: 0.22s cubic-bezier(0.4, 0, 0.2, 1) both vt-slide-to-left;
+        }
+        html:active-view-transition-type(forward)::view-transition-new(page-content) {
+            animation: 0.26s cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-from-right;
+        }
+        html:active-view-transition-type(backward)::view-transition-old(page-content) {
+            animation: 0.22s cubic-bezier(0.4, 0, 0.2, 1) both vt-slide-to-right;
+        }
+        html:active-view-transition-type(backward)::view-transition-new(page-content) {
+            animation: 0.26s cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-from-left;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            ::view-transition-group(*),
+            ::view-transition-old(*),
+            ::view-transition-new(*) {
+                animation: none !important;
             }
         }
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(15px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .card {
-            background: var(--card-bg);
+        /* --- Shared Simple Header --- */
+        .sticky-header {
+            position: sticky;
+            top: 16px;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(11, 15, 25, 0.84);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--card-border);
             border-radius: 20px;
+            padding: 14px 22px;
             box-shadow: var(--card-shadow);
-            padding: 24px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            gap: 18px;
         }
 
-        .card:hover {
-            border-color: rgba(255, 255, 255, 0.12);
-            box-shadow: 0 20px 50px 0 rgba(0, 0, 0, 0.6);
-        }
-
-        header {
+        .header-left {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 15px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            padding-bottom: 20px;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 150px;
         }
 
-        .brand h1 {
-            font-size: 2.2rem;
+        .header-brand-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            font-family: inherit;
+            color: var(--accent-primary);
+            border-radius: 8px;
+        }
+
+        .brand-btn:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 4px;
+        }
+
+        .brand-btn .title {
+            font-size: 1.35rem;
             font-weight: 700;
-            margin: 0;
+            letter-spacing: -0.5px;
             background: linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
-            letter-spacing: -0.5px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .brand p {
-            margin: 4px 0 0 0;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            font-weight: 400;
         }
 
         .status-badge {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
             display: flex;
             align-items: center;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 8px 14px;
-            border-radius: 50px;
-            font-size: 0.85rem;
-            font-weight: 500;
+            gap: 6px;
         }
 
         .status-dot {
@@ -149,43 +208,454 @@
             100% { transform: scale(0.95); opacity: 0.5; }
         }
 
-        .dashboard-grid {
+        .power-btn {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+            padding: 0;
+        }
+
+        .power-btn:hover {
+            transform: scale(1.08);
+            background: rgba(239, 68, 68, 0.25);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .power-btn:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+        }
+
+        .power-btn.on {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+
+        .power-btn.on:hover {
+            background: rgba(16, 185, 129, 0.25);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .header-right {
+            flex: 1;
+            max-width: 440px;
             display: grid;
-            grid-template-columns: 1.5fr 1fr;
-            gap: 20px;
+            grid-template-columns: 1.6fr 1fr 1fr;
+            gap: 8px 16px;
+            background: rgba(0, 0, 0, 0.22);
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            min-width: 0;
         }
 
-        @media (max-width: 768px) {
-            .dashboard-grid {
-                grid-template-columns: 1fr;
-            }
-            body {
-                padding: 10px;
-            }
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
         }
 
+        .status-item .label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
 
+        .status-item .val {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
+        body.system-off .page-viewport {
+            opacity: 0.25;
+            pointer-events: none;
+            filter: grayscale(0.5) blur(3px);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body.system-off .header-right {
+            opacity: 0.3;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* --- Shared Card --- */
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            padding: 24px;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        /* --- Homepage Tiles --- */
+        .home-heading-sr {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .home-tiles {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .home-tile {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 22px;
+            text-align: left;
+            font-family: inherit;
+            color: var(--text-main);
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            padding: 24px;
+            min-height: 168px;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                        border-color 0.2s ease,
+                        box-shadow 0.2s ease,
+                        background 0.2s ease;
+            --tile-accent: var(--accent-primary);
+            --tile-accent-rgb: var(--accent-primary-rgb);
+        }
+
+        .home-tile::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--tile-accent), transparent 85%);
+            opacity: 0.45;
+            transition: opacity 0.2s ease;
+        }
+
+        .home-tile:hover {
+            transform: translateY(-3px);
+            border-color: rgba(var(--tile-accent-rgb), 0.45);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), 0 0 24px rgba(var(--tile-accent-rgb), 0.14);
+            background: rgba(28, 36, 58, 0.55);
+        }
+
+        .home-tile:hover::before {
+            opacity: 1;
+        }
+
+        .home-tile:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 3px;
+        }
+
+        .home-tile.active-mode {
+            border-color: rgba(var(--tile-accent-rgb), 0.65);
+            background: rgba(var(--tile-accent-rgb), 0.09);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 24px rgba(var(--tile-accent-rgb), 0.2);
+        }
+
+        .home-tile.active-mode::before {
+            opacity: 1;
+            background: linear-gradient(90deg, var(--accent-secondary), var(--tile-accent));
+        }
+
+        .tile-sound-reactive {
+            --tile-accent: #06b6d4;
+            --tile-accent-rgb: 6, 182, 212;
+        }
+
+        .tile-animated {
+            --tile-accent: #8b5cf6;
+            --tile-accent-rgb: 139, 92, 246;
+        }
+
+        .tile-drawing {
+            --tile-accent: #ec4899;
+            --tile-accent-rgb: 236, 72, 153;
+        }
+
+        .tile-settings {
+            --tile-accent: #94a3b8;
+            --tile-accent-rgb: 148, 163, 184;
+        }
+
+        .tile-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .tile-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(var(--tile-accent-rgb), 0.14);
+            border: 1px solid rgba(var(--tile-accent-rgb), 0.28);
+            color: var(--tile-accent);
+            transition: all 0.2s ease;
+        }
+
+        .home-tile.active-mode .tile-icon {
+            background: var(--tile-accent);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 0 18px rgba(var(--tile-accent-rgb), 0.45);
+        }
+
+        .tile-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(var(--tile-accent-rgb), 0.18);
+            border: 1px solid rgba(var(--tile-accent-rgb), 0.4);
+            color: var(--text-main);
+            opacity: 0;
+            transform: scale(0.92);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .home-tile.active-mode .tile-badge {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .tile-badge-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--tile-accent);
+            box-shadow: 0 0 8px var(--tile-accent);
+        }
+
+        .tile-body {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .tile-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tile-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+            color: var(--text-main);
+        }
+
+        .tile-chevron {
+            color: var(--text-muted);
+            transition: transform 0.2s ease, color 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .home-tile:hover .tile-chevron {
+            transform: translateX(3px);
+            color: var(--text-main);
+        }
+
+        .tile-desc {
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+
+        /* --- Sub-page Top Navigation Bar --- */
+        .page-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px 18px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+        }
+
+        .page-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .home-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            padding: 8px 14px;
+            border-radius: 11px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            flex-shrink: 0;
+        }
+
+        .home-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .home-btn:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+        }
+
+        .page-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .page-title-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(var(--accent-primary-rgb), 0.16);
+            border: 1px solid rgba(var(--accent-primary-rgb), 0.3);
+            color: var(--accent-secondary);
+            flex-shrink: 0;
+        }
+
+        .page-title {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .page-title:focus {
+            outline: none;
+        }
+
+        .page-mode-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6ee7b7;
+            flex-shrink: 0;
+        }
+
+        .page-mode-pill .pill-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .page-mode-pill[hidden] {
+            display: none;
+        }
+
+        /* --- Settings Page Controls --- */
         .controls-section {
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 22px;
         }
 
         .control-row {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.16);
+            padding: 16px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
         }
 
         .control-label {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             font-weight: 600;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.5px;
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-hint {
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-transform: none;
+            letter-spacing: 0;
+            color: #f59e0b;
         }
 
         .control-value {
@@ -193,8 +663,43 @@
             font-weight: 600;
         }
 
+        .level-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .visualizer-container {
+            flex: 1;
+            height: 12px;
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 50px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            position: relative;
+        }
+
+        .visualizer-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 50%, var(--accent-pink) 100%);
+            border-radius: 50px;
+            box-shadow: 0 0 12px rgba(139, 92, 246, 0.5);
+            transition: width 0.1s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .volume-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-main);
+            min-width: 48px;
+            text-align: right;
+            line-height: 1;
+        }
+
         input[type="range"] {
             -webkit-appearance: none;
+            appearance: none;
             width: 100%;
             height: 8px;
             border-radius: 50px;
@@ -206,6 +711,7 @@
 
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
+            appearance: none;
             width: 20px;
             height: 20px;
             border-radius: 50%;
@@ -219,17 +725,11 @@
             box-shadow: 0 0 15px currentColor;
         }
 
-        #brightness {
-            --accent: var(--accent-secondary);
-        }
         #brightness::-webkit-slider-thumb {
             background: var(--accent-secondary);
             box-shadow: 0 0 10px var(--accent-secondary);
         }
 
-        #gain {
-            --accent: var(--accent-pink);
-        }
         #gain::-webkit-slider-thumb {
             background: var(--accent-pink);
             box-shadow: 0 0 10px var(--accent-pink);
@@ -239,10 +739,10 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(0, 0, 0, 0.15);
-            padding: 14px 18px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.03);
+            background: rgba(0, 0, 0, 0.16);
+            padding: 16px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
         }
 
         .switch-title {
@@ -287,7 +787,7 @@
             background-color: white;
             transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
             border-radius: 50%;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
         }
 
         input:checked + .slider {
@@ -299,80 +799,250 @@
             transform: translateX(20px);
         }
 
-        .modes-title {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin: 0 0 15px 0;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .panel-tabs {
-            display: flex;
-            gap: 6px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            margin-bottom: 18px;
-            overflow-x: auto;
-            scrollbar-width: none;
-            scroll-snap-type: inline proximity;
-        }
-
-        .panel-tabs::-webkit-scrollbar {
-            display: none;
-        }
-
-        .panel-tab {
-            position: relative;
-            flex: none;
-            white-space: nowrap;
-            scroll-snap-align: start;
+        .segmented-toggle {
             display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: none;
+            padding: 3px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .segmented-option {
+            background: transparent;
             border: none;
             color: var(--text-muted);
             font-family: inherit;
-            font-size: 0.98rem;
+            font-size: 0.82rem;
             font-weight: 600;
-            padding: 10px 16px 13px;
+            padding: 7px 14px;
+            border-radius: 9px;
             cursor: pointer;
-            transition: color 0.2s ease;
+            transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .panel-tab:hover {
+        .segmented-option:hover {
             color: var(--text-main);
         }
 
-        .panel-tab:focus-visible {
+        .segmented-option:focus-visible {
             outline: 2px solid var(--accent-secondary);
             outline-offset: 2px;
-            border-radius: 6px;
         }
 
-        .panel-tab[aria-selected="true"] {
+        .segmented-option.active {
+            background: var(--accent-primary);
+            color: #fff;
+            box-shadow: 0 0 14px rgba(var(--accent-primary-rgb), 0.45);
+        }
+
+        /* --- Visualizer Mode Cards Grid --- */
+        .modes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 14px;
+        }
+
+        .mode-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 14px;
+            padding: 18px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-header {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mode-card:hover {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .mode-card.active {
+            background: rgba(139, 92, 246, 0.08);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+        }
+
+        .mode-card.active::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
+        }
+
+        .mode-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            transition: all 0.2s ease;
+        }
+
+        .mode-card.active .mode-icon {
+            background: var(--accent-primary);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.4);
+        }
+
+        .mode-name {
+            font-weight: 600;
+            font-size: 0.95rem;
             color: var(--text-main);
         }
 
-        .panel-tab[aria-selected="true"]::after {
-            content: "";
-            position: absolute;
-            inset: auto 0 -1px 0;
-            border-block-end: 3px solid var(--accent-secondary);
+        .mode-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.25;
         }
 
+        .mode-color-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            cursor: default;
+        }
+
+        .color-toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .color-toggle-label {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            user-select: none;
+        }
+
+        .switch.switch-sm {
+            width: 38px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        .switch.switch-sm .slider:before {
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+        }
+
+        .switch.switch-sm input:checked + .slider:before {
+            transform: translateX(16px);
+        }
+
+        .switch input:focus-visible + .slider {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 2px;
+        }
+
+        .hue-slider-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.2s ease;
+        }
+
+        .hue-slider-row.disabled {
+            opacity: 0.32;
+        }
+
+        .hue-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 0 8px var(--hue-color, #22d3ee);
+            background: var(--hue-color, #22d3ee);
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .hue-slider-row.disabled .hue-swatch {
+            background: conic-gradient(#ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8000ff, #ff00aa, #ff0000);
+            box-shadow: none;
+        }
+
+        input[type="range"].hue-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 50px;
+            background: linear-gradient(90deg, #ff0000 0%, #ff7f00 12.5%, #ffff00 25%, #00ff00 37.5%, #00ffff 50%, #0000ff 62.5%, #8000ff 75%, #ff00aa 87.5%, #ff0000 100%);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+            flex: 1;
+        }
+
+        input[type="range"].hue-slider:disabled {
+            cursor: not-allowed;
+        }
+
+        input[type="range"].hue-slider:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 3px;
+        }
+
+        input[type="range"].hue-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--hue-color, #fff);
+            border: 2px solid #fff;
+            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
+        }
+
+        input[type="range"].hue-slider::-moz-range-track {
+            height: 8px;
+            border-radius: 50px;
+            background: transparent;
+        }
+
+        input[type="range"].hue-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--hue-color, #fff);
+            border: 2px solid #fff;
+            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
+            cursor: pointer;
+        }
+
+        /* --- Lite-Brite Drawing Workspace --- */
         .drawing-workspace {
             display: grid;
             grid-template-columns: minmax(260px, 390px) minmax(240px, 1fr);
             gap: 22px;
             align-items: start;
-        }
-
-        @media (max-width: 768px) {
-            .drawing-workspace {
-                grid-template-columns: 1fr;
-            }
         }
 
         .litebrite-frame {
@@ -589,413 +1259,24 @@
             font-weight: 500;
         }
 
-        .modes-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-            gap: 14px;
-        }
-
-        .mode-card {
-            background: rgba(0, 0, 0, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 14px;
-            padding: 18px;
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 12px;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .mode-header {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .mode-card:hover {
-            background: rgba(255, 255, 255, 0.02);
-            border-color: rgba(255, 255, 255, 0.08);
-            transform: translateY(-2px);
-        }
-
-        .mode-card.active {
-            background: rgba(139, 92, 246, 0.08);
-            border-color: var(--accent-primary);
-            box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
-        }
-
-        .mode-card.active::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 3px;
-            background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
-        }
-
-        .mode-icon {
-            width: 32px;
-            height: 32px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.03);
-            color: var(--text-muted);
-            font-size: 1.25rem;
-            transition: all 0.2s ease;
-        }
-
-        .mode-card.active .mode-icon {
-            background: var(--accent-primary);
-            color: #fff;
-            box-shadow: 0 0 10px rgba(139, 92, 246, 0.4);
-        }
-
-        .mode-name {
-            font-weight: 600;
-            font-size: 0.95rem;
-            color: var(--text-main);
-        }
-
-        .mode-desc {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            line-height: 1.2;
-        }
-
-        .mode-color-controls {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            cursor: default;
-        }
-
-        .color-toggle-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .color-toggle-label {
-            font-size: 0.78rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            user-select: none;
-        }
-
-        .switch.switch-sm {
-            width: 38px;
-            height: 22px;
-            flex-shrink: 0;
-        }
-
-        .switch.switch-sm .slider:before {
-            height: 16px;
-            width: 16px;
-            left: 2px;
-            bottom: 2px;
-        }
-
-        .switch.switch-sm input:checked + .slider:before {
-            transform: translateX(16px);
-        }
-
-        .switch input:focus-visible + .slider {
-            outline: 2px solid var(--accent-secondary);
-            outline-offset: 2px;
-        }
-
-        .hue-slider-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: opacity 0.2s ease;
-        }
-
-        .hue-slider-row.disabled {
-            opacity: 0.32;
-        }
-
-        .hue-swatch {
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            box-shadow: 0 0 8px var(--hue-color, #22d3ee);
-            background: var(--hue-color, #22d3ee);
-            transition: background 0.15s ease, box-shadow 0.15s ease;
-        }
-
-        .hue-slider-row.disabled .hue-swatch {
-            background: conic-gradient(#ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8000ff, #ff00aa, #ff0000);
-            box-shadow: none;
-        }
-
-        input[type="range"].hue-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            height: 8px;
-            border-radius: 50px;
-            background: linear-gradient(90deg, #ff0000 0%, #ff7f00 12.5%, #ffff00 25%, #00ff00 37.5%, #00ffff 50%, #0000ff 62.5%, #8000ff 75%, #ff00aa 87.5%, #ff0000 100%);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            cursor: pointer;
-            flex: 1;
-        }
-
-        input[type="range"].hue-slider:disabled {
-            cursor: not-allowed;
-        }
-
-        input[type="range"].hue-slider:focus-visible {
-            outline: 2px solid var(--accent-secondary);
-            outline-offset: 3px;
-        }
-
-        input[type="range"].hue-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: var(--hue-color, #fff);
-            border: 2px solid #fff;
-            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
-        }
-
-        input[type="range"].hue-slider::-moz-range-track {
-            height: 8px;
-            border-radius: 50px;
-            background: transparent;
-        }
-
-        input[type="range"].hue-slider::-moz-range-thumb {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: var(--hue-color, #fff);
-            border: 2px solid #fff;
-            box-shadow: 0 0 8px var(--hue-color, rgba(255, 255, 255, 0.6));
-            cursor: pointer;
-        }
-
         footer {
             text-align: center;
-            padding: 10px 0;
+            padding: 6px 0;
             font-size: 0.8rem;
             color: var(--text-muted);
         }
 
-        .sticky-header {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: calc(100% - 40px);
-            max-width: 900px;
-            z-index: 1000;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(11, 15, 25, 0.8);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid var(--card-border);
-            border-radius: 20px;
-            padding: 14px 24px;
-            box-shadow: var(--card-shadow);
-            gap: 20px;
-        }
-
-        .header-left {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 140px;
-        }
-
-        .header-left .brand {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .header-left .brand svg {
-            color: var(--accent-primary);
-        }
-
-        .header-left .brand .title {
-            font-size: 1.35rem;
-            font-weight: 700;
-            letter-spacing: -0.5px;
-            background: linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .header-left .status-badge {
-            background: none;
-            border: none;
-            padding: 0;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .header-middle {
-            flex: 1.2;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 180px;
-        }
-
-        .header-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .level-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .header-middle .visualizer-container {
-            flex: 1;
-            height: 10px;
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 50px;
-            overflow: hidden;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            position: relative;
-        }
-
-        .header-middle .visualizer-bar {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 50%, var(--accent-pink) 100%);
-            border-radius: 50px;
-            box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
-            transition: width 0.1s cubic-bezier(0.1, 0.8, 0.2, 1);
-        }
-
-        .header-middle .volume-value {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--text-main);
-            min-width: 36px;
-            text-align: right;
-            line-height: 1;
-        }
-
-        .header-right {
-            flex: 1.5;
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 1fr;
-            gap: 8px 16px;
-            background: rgba(0, 0, 0, 0.15);
-            padding: 10px 16px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.03);
-            min-width: 260px;
-        }
-
-        .status-item {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .status-item .label {
-            font-size: 0.7rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .status-item .val {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--text-main);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 110px;
-        }
-
-        .power-btn {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            color: #ef4444;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
-            padding: 0;
-            outline: none;
-        }
-        
-        .power-btn:hover {
-            transform: scale(1.1);
-            background: rgba(239, 68, 68, 0.25);
-            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
-        }
-        
-        .power-btn.on {
-            background: rgba(16, 185, 129, 0.15);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            color: #10b981;
-            box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
-        }
-
-        .power-btn.on:hover {
-            background: rgba(16, 185, 129, 0.25);
-            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
-        }
-
-        body.system-off .container {
-            opacity: 0.25;
-            pointer-events: none;
-            filter: grayscale(0.5) blur(3px);
-            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        
-        body.system-off .header-middle,
-        body.system-off .header-right {
-            opacity: 0.3;
-            pointer-events: none;
-            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
+        /* --- Responsive Breakpoints --- */
         @media (max-width: 768px) {
+            body {
+                padding: 12px 12px 24px;
+            }
+
             .sticky-header {
+                top: 10px;
                 flex-direction: column;
                 align-items: stretch;
-                top: 10px;
-                width: calc(100% - 20px);
-                padding: 12px 16px;
+                padding: 12px 15px;
                 gap: 10px;
                 border-radius: 16px;
             }
@@ -1007,124 +1288,173 @@
                 min-width: unset;
             }
 
-            .header-middle {
-                min-width: unset;
+            .header-right {
+                max-width: none;
+                padding: 8px 12px;
             }
 
-            .header-right {
-                padding: 6px 12px;
+            .home-tiles {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .home-tile {
+                min-height: 132px;
+                padding: 20px;
+                gap: 14px;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            .drawing-workspace {
+                grid-template-columns: 1fr;
             }
         }
     </style>
 </head>
 <body>
-    <header class="sticky-header">
-        <div class="header-left">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <div class="brand">
-                    <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                    <span class="title">AURORA</span>
+    <div class="app-shell">
+        <header class="sticky-header">
+            <div class="header-left">
+                <div class="header-brand-row">
+                    <button type="button" class="brand-btn" onclick="navigateTo('home')" aria-label="Aurora Home">
+                        <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                        <span class="title">AURORA</span>
+                    </button>
+                    <button type="button" id="power-button" class="power-btn" onclick="togglePowerState()" title="Toggle Power" aria-label="Toggle Power">
+                        <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>
+                        </svg>
+                    </button>
                 </div>
-                <button id="power-button" class="power-btn" onclick="togglePowerState()" title="Toggle Power">
-                    <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>
-                    </svg>
-                </button>
-            </div>
-            <div class="status-badge">
-                <span class="status-dot" id="status-dot"></span>
-                <span id="status-text">Connected</span>
-            </div>
-        </div>
-
-        <div class="header-middle">
-            <span class="header-label">Input Level</span>
-            <div class="level-wrapper">
-                <div class="visualizer-container">
-                    <div class="visualizer-bar" id="volume-bar"></div>
+                <div class="status-badge">
+                    <span class="status-dot" id="status-dot"></span>
+                    <span id="status-text">Connected</span>
                 </div>
-                <span id="db-label" class="volume-value">0</span>
             </div>
-        </div>
 
-        <div class="header-right">
-            <div class="status-item">
-                <span class="label" id="info-mode-label">Sound Reactive</span>
-                <span id="info-mode" class="val">White Waveform</span>
+            <div class="header-right">
+                <div class="status-item">
+                    <span class="label" id="info-mode-label">Sound Reactive</span>
+                    <span id="info-mode" class="val">White Waveform</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">Brightness</span>
+                    <span id="info-brightness" class="val">20%</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">Mic Gain</span>
+                    <span id="info-gain" class="val">0.7x</span>
+                </div>
             </div>
-            <div class="status-item">
-                <span class="label">Brightness</span>
-                <span id="info-brightness" class="val">20%</span>
-            </div>
-            <div class="status-item">
-                <span class="label">Mic Gain</span>
-                <span id="info-gain" class="val">0.7x</span>
-            </div>
-        </div>
-    </header>
+        </header>
 
-    <div class="container">
-
-        <div class="card controls-section">
-            <div style="display:flex; flex-direction:column; gap: 20px;">
-                <div class="control-row">
-                    <div class="control-label">Brightness</div>
-                    <div style="display: flex; align-items: center; gap: 15px;">
-                        <input type="range" id="brightness" min="0" max="255" value="51" oninput="onBrightnessInput(this.value)" onchange="onBrightnessChange(this.value)" style="flex: 1;">
-                        <span id="brightness-val" class="control-value" style="min-width: 48px; text-align: right;">20%</span>
+        <main class="page-viewport">
+            <!-- Sub-page top navigation bar (hidden on Home) -->
+            <div class="page-topbar" id="page-topbar" hidden>
+                <div class="page-topbar-left">
+                    <button type="button" class="home-btn" onclick="navigateTo('home')">
+                        <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
+                        <span>Home</span>
+                    </button>
+                    <div class="page-title-group">
+                        <span class="page-title-icon" id="page-title-icon" aria-hidden="true"></span>
+                        <h1 class="page-title" id="page-title" tabindex="-1">Sound Reactive</h1>
                     </div>
                 </div>
+                <span class="page-mode-pill" id="page-mode-pill" hidden>
+                    <span class="pill-dot"></span>
+                    <span>Active</span>
+                </span>
+            </div>
 
-                <div class="control-row" id="gain-container">
-                    <div class="control-label">Mic Gain</div>
-                    <div style="display: flex; align-items: center; gap: 15px;">
-                        <input type="range" id="gain" min="0.2" max="2.0" step="0.1" value="0.7" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
-                        <span id="gain-val" class="control-value" style="min-width: 48px; text-align: right;">0.7x</span>
-                    </div>
+            <!-- PAGE: HOME -->
+            <section id="page-home" aria-labelledby="home-heading">
+                <h1 id="home-heading" class="home-heading-sr" tabindex="-1">Aurora Control Center Home</h1>
+                <div class="home-tiles">
+                    <button type="button" class="home-tile tile-sound-reactive" id="tile-sound-reactive" onclick="openModePage('sound-reactive')">
+                        <div class="tile-top">
+                            <span class="tile-icon" aria-hidden="true">
+                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                            </span>
+                            <span class="tile-badge"><span class="tile-badge-dot"></span>Active</span>
+                        </div>
+                        <div class="tile-body">
+                            <div class="tile-title-row">
+                                <span class="tile-title">Sound Reactive</span>
+                                <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                            </div>
+                            <span class="tile-desc">Live microphone-driven visualizers reacting to music and ambient sound.</span>
+                        </div>
+                    </button>
+
+                    <button type="button" class="home-tile tile-animated" id="tile-animated" onclick="openModePage('animated')">
+                        <div class="tile-top">
+                            <span class="tile-icon" aria-hidden="true">
+                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                            </span>
+                            <span class="tile-badge"><span class="tile-badge-dot"></span>Active</span>
+                        </div>
+                        <div class="tile-body">
+                            <div class="tile-title-row">
+                                <span class="tile-title">Animated</span>
+                                <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                            </div>
+                            <span class="tile-desc">Smooth continuous visualizer animations that ignore microphone input.</span>
+                        </div>
+                    </button>
+
+                    <button type="button" class="home-tile tile-drawing" id="tile-drawing" onclick="openModePage('drawing')">
+                        <div class="tile-top">
+                            <span class="tile-icon" aria-hidden="true">
+                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+                            </span>
+                            <span class="tile-badge"><span class="tile-badge-dot"></span>Active</span>
+                        </div>
+                        <div class="tile-body">
+                            <div class="tile-title-row">
+                                <span class="tile-title">Drawing</span>
+                                <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                            </div>
+                            <span class="tile-desc">Paint custom Lite-Brite pixel art directly on the 15&times;17 LED matrix.</span>
+                        </div>
+                    </button>
+
+                    <button type="button" class="home-tile tile-settings" id="tile-settings" onclick="navigateTo('settings')">
+                        <div class="tile-top">
+                            <span class="tile-icon" aria-hidden="true">
+                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>
+                            </span>
+                        </div>
+                        <div class="tile-body">
+                            <div class="tile-title-row">
+                                <span class="tile-title">Settings</span>
+                                <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                            </div>
+                            <span class="tile-desc">Input level meter, brightness, microphone gain, and auto-cycle controls.</span>
+                        </div>
+                    </button>
                 </div>
-            </div>
+            </section>
 
-            <div class="switch-container" id="autocycle-container">
-                <div>
-                    <span class="switch-title">Auto-Cycle Modes</span>
-                    <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">(5s interval)</span>
-                </div>
-                <label class="switch">
-                    <input type="checkbox" id="auto-cycle" onchange="toggleAutoCycle(this.checked)">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        </div>
-
-        <div class="card" id="modes-panel">
-            <div class="panel-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Display mode" onkeydown="onTablistKeydown(event)">
-                <button type="button" role="tab" id="tab-sound-reactive" class="panel-tab" aria-selected="true" tabindex="0" focusgroupstart onclick="selectMainTab('sound-reactive')">
-                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                    <span>Sound Reactive</span>
-                </button>
-                <button type="button" role="tab" id="tab-animated" class="panel-tab" aria-selected="false" tabindex="-1" onclick="selectMainTab('animated')">
-                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-                    <span>Animated</span>
-                </button>
-                <button type="button" role="tab" id="tab-drawing" class="panel-tab" aria-selected="false" tabindex="-1" onclick="selectMainTab('drawing')">
-                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
-                    <span>Drawing</span>
-                </button>
-            </div>
-
-            <div role="tabpanel" id="panel-sound-reactive" aria-labelledby="tab-sound-reactive">
+            <!-- PAGE: SOUND REACTIVE -->
+            <section class="card" id="page-sound-reactive" aria-label="Sound Reactive visualizers" hidden>
                 <div class="modes-grid" id="modes-container-sr">
                     <!-- Sound Reactive modes dynamically injected -->
                 </div>
-            </div>
+            </section>
 
-            <div role="tabpanel" id="panel-animated" aria-labelledby="tab-animated" hidden>
+            <!-- PAGE: ANIMATED -->
+            <section class="card" id="page-animated" aria-label="Animated visualizers" hidden>
                 <div class="modes-grid" id="modes-container-anim">
                     <!-- Animated modes dynamically injected -->
                 </div>
-            </div>
+            </section>
 
-            <div role="tabpanel" id="panel-drawing" aria-labelledby="tab-drawing" hidden>
+            <!-- PAGE: DRAWING -->
+            <section class="card" id="page-drawing" aria-label="Lite-Brite drawing canvas" hidden>
                 <div class="drawing-workspace">
                     <div class="litebrite-frame">
                         <div class="litebrite-grid" id="litebrite-grid" aria-label="15 by 17 Lite-Brite LED canvas"></div>
@@ -1166,13 +1496,66 @@
                             <div class="slots-grid" id="slots-grid">
                                 <!-- 5 saved drawing slots injected -->
                             </div>
-                            <button type="button" class="draw-btn primary" id="save-slot-btn" onclick="saveCurrentDrawing()">Save to Slot 1</button>
                             <div class="save-feedback" id="save-feedback" aria-live="polite"></div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </section>
+
+            <!-- PAGE: SETTINGS -->
+            <section class="card controls-section" id="page-settings" aria-label="Settings" hidden>
+                <div class="control-row" id="input-level-container">
+                    <div class="control-label">
+                        <span>Input Level</span>
+                        <span class="control-hint" id="input-level-hint" hidden>Ignored in Animated mode</span>
+                    </div>
+                    <div class="level-wrapper">
+                        <div class="visualizer-container">
+                            <div class="visualizer-bar" id="volume-bar"></div>
+                        </div>
+                        <span id="db-label" class="volume-value">0</span>
+                    </div>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-label">Brightness</div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <input type="range" id="brightness" min="0" max="255" value="51" aria-label="Brightness" oninput="onBrightnessInput(this.value)" onchange="onBrightnessChange(this.value)" style="flex: 1;">
+                        <span id="brightness-val" class="control-value" style="min-width: 48px; text-align: right;">20%</span>
+                    </div>
+                </div>
+
+                <div class="control-row" id="gain-container">
+                    <div class="control-label">Mic Gain</div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <input type="range" id="gain" min="0.2" max="2.0" step="0.1" value="0.7" aria-label="Mic Gain" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
+                        <span id="gain-val" class="control-value" style="min-width: 48px; text-align: right;">0.7x</span>
+                    </div>
+                </div>
+
+                <div class="switch-container" id="autocycle-container">
+                    <div>
+                        <span class="switch-title">Auto-Cycle Modes</span>
+                        <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">(10s interval)</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="auto-cycle" aria-label="Auto-Cycle Modes" onchange="toggleAutoCycle(this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="switch-container" id="clock-format-container">
+                    <div>
+                        <span class="switch-title">Clock Time Format</span>
+                        <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">12-hour (01&ndash;12) or 24-hour (00&ndash;23)</span>
+                    </div>
+                    <div class="segmented-toggle" role="radiogroup" aria-label="Clock Time Format" onkeydown="onClockFormatKeydown(event)">
+                        <button type="button" role="radio" id="clock-fmt-12h" class="segmented-option active" aria-checked="true" tabindex="0" onclick="setClock24Hour(false)">12H</button>
+                        <button type="button" role="radio" id="clock-fmt-24h" class="segmented-option" aria-checked="false" tabindex="-1" onclick="setClock24Hour(true)">24H</button>
+                    </div>
+                </div>
+            </section>
+        </main>
 
         <footer>
             AURORA LED Matrix Visualizer &copy; 2026. Wireless API Panel.
@@ -1186,10 +1569,35 @@
         const MATRIX_H = 17;
         const NUM_SLOTS = 5;
 
+        const PAGES = ['home', 'sound-reactive', 'animated', 'drawing', 'settings'];
+        const PAGE_META = {
+            'home': {
+                title: 'Home',
+                icon: ''
+            },
+            'sound-reactive': {
+                title: 'Sound Reactive',
+                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>'
+            },
+            'animated': {
+                title: 'Animated',
+                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>'
+            },
+            'drawing': {
+                title: 'Drawing',
+                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>'
+            },
+            'settings': {
+                title: 'Settings',
+                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>'
+            }
+        };
+
         let modesList = [];
         let activeMode = 0;
-        let currentTab = 'sound-reactive';
-        let lastTabInteraction = 0;
+        let activeDisplayMode = 'sound-reactive'; // 'sound-reactive' | 'animated' | 'drawing'
+        let currentPage = 'home';
+        let lastDisplayModeInteraction = 0;
         let drawingInitialized = false;
         let maxObservedVolume = 100;
         let volumeDecayRate = 0.995;
@@ -1200,10 +1608,156 @@
             } else {
                 maxObservedVolume = Math.max(100, maxObservedVolume * volumeDecayRate);
             }
-            let percent = (raw / maxObservedVolume) * 100;
+            const percent = (raw / maxObservedVolume) * 100;
             return Math.min(100, Math.max(0, percent));
         }
 
+        // --- Page Navigation & Directional View Transitions ---
+        function parsePageFromHash() {
+            const cleaned = window.location.hash.replace(/^#\/?/, '').trim();
+            return PAGES.includes(cleaned) ? cleaned : 'home';
+        }
+
+        function updatePageDOM(page) {
+            currentPage = page;
+            PAGES.forEach((p) => {
+                const el = document.getElementById(`page-${p}`);
+                if (el) el.hidden = (p !== page);
+            });
+
+            const topbar = document.getElementById('page-topbar');
+            const isHome = (page === 'home');
+            if (topbar) topbar.hidden = isHome;
+
+            if (!isHome) {
+                const meta = PAGE_META[page] || PAGE_META['sound-reactive'];
+                const titleEl = document.getElementById('page-title');
+                const iconEl = document.getElementById('page-title-icon');
+                if (titleEl) titleEl.innerText = meta.title;
+                if (iconEl) iconEl.innerHTML = meta.icon;
+                document.title = `Aurora | ${meta.title}`;
+            } else {
+                document.title = 'Aurora | LED Control Center';
+            }
+
+            syncDisplayModeIndicators();
+
+            if (page === 'drawing' && !drawingInitialized) {
+                loadDrawingState();
+            }
+        }
+
+        function focusPageHeading(page) {
+            const target = (page === 'home')
+                ? document.getElementById('home-heading')
+                : document.getElementById('page-title');
+            if (target) target.focus({ preventScroll: true });
+        }
+
+        const supportsTransitionTypes = typeof CSS !== 'undefined'
+            && typeof CSS.supports === 'function'
+            && CSS.supports('selector(:active-view-transition-type(forward))');
+
+        function applyPageTransition(page, direction, shouldFocus) {
+            const runUpdate = () => {
+                updatePageDOM(page);
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            };
+
+            if (!document.startViewTransition || !direction) {
+                runUpdate();
+                if (shouldFocus) focusPageHeading(page);
+                return;
+            }
+
+            const transition = supportsTransitionTypes
+                ? document.startViewTransition({ update: runUpdate, types: [direction] })
+                : document.startViewTransition(runUpdate);
+
+            if (shouldFocus && transition && transition.finished) {
+                transition.finished.finally(() => focusPageHeading(page));
+            }
+        }
+
+        let suppressHashChange = false;
+
+        function navigateTo(page, options = {}) {
+            if (!PAGES.includes(page)) page = 'home';
+            const { pushHash = true, animate = true, focus = true } = options;
+            if (page === currentPage && !options.force) return;
+
+            if (currentPage === 'drawing' && page !== 'drawing' && (drawingDirty || pendingPixels.size > 0)) {
+                autoSaveDrawing(drawActiveSlot);
+            }
+
+            const direction = !animate
+                ? null
+                : (page === 'home' ? 'backward' : 'forward');
+
+            if (pushHash) {
+                const targetHash = page === 'home' ? '#/' : `#/${page}`;
+                if (window.location.hash !== targetHash) {
+                    suppressHashChange = true;
+                    window.location.hash = targetHash;
+                    setTimeout(() => { suppressHashChange = false; }, 0);
+                }
+            }
+
+            applyPageTransition(page, direction, focus);
+        }
+
+        function openModePage(modePage) {
+            lastDisplayModeInteraction = Date.now();
+            activeDisplayMode = modePage;
+            navigateTo(modePage);
+
+            const isDrawing = (modePage === 'drawing');
+            const isAnimated = (modePage === 'animated');
+            postSettings({ drawingMode: isDrawing, animatedMode: isAnimated });
+            if (isDrawing) {
+                loadDrawingState();
+            }
+        }
+
+        window.addEventListener('hashchange', () => {
+            if (suppressHashChange) return;
+            const targetPage = parsePageFromHash();
+            if (targetPage !== currentPage) {
+                if (currentPage === 'drawing' && targetPage !== 'drawing' && (drawingDirty || pendingPixels.size > 0)) {
+                    autoSaveDrawing(drawActiveSlot);
+                }
+                const direction = targetPage === 'home' ? 'backward' : 'forward';
+                applyPageTransition(targetPage, direction, true);
+            }
+        });
+
+        function syncDisplayModeIndicators() {
+            const modeLabel = document.getElementById('info-mode-label');
+            if (modeLabel) {
+                const meta = PAGE_META[activeDisplayMode] || PAGE_META['sound-reactive'];
+                modeLabel.innerText = meta.title;
+            }
+
+            ['sound-reactive', 'animated', 'drawing'].forEach((m) => {
+                const tile = document.getElementById(`tile-${m}`);
+                if (tile) tile.classList.toggle('active-mode', activeDisplayMode === m);
+            });
+
+            const pill = document.getElementById('page-mode-pill');
+            if (pill) {
+                const isModePage = (currentPage === 'sound-reactive' || currentPage === 'animated' || currentPage === 'drawing');
+                pill.hidden = !(isModePage && currentPage === activeDisplayMode);
+            }
+
+            const inputHint = document.getElementById('input-level-hint');
+            if (inputHint) {
+                inputHint.hidden = (activeDisplayMode !== 'animated');
+            }
+
+            syncActiveModeCards();
+        }
+
+        // --- Status Polling ---
         let isFetchingStatus = false;
         let inFlightCommands = 0;
         let statusPollTimer = null;
@@ -1239,11 +1793,11 @@
                 const res = await fetchWithTimeout(API_STATUS, {}, 3000);
                 if (!res.ok) throw new Error('API Error');
                 const data = await res.json();
-                
+
                 statusBackoffMs = 500;
                 document.getElementById('status-dot').className = 'status-dot';
                 document.getElementById('status-text').innerText = 'Connected';
-                
+
                 updateUI(data, requestTime);
             } catch (err) {
                 statusBackoffMs = 2000;
@@ -1259,21 +1813,21 @@
             if (!document.hidden) {
                 statusBackoffMs = 500;
                 scheduleStatusPoll(50);
-            } else if (statusPollTimer) {
-                clearTimeout(statusPollTimer);
-                statusPollTimer = null;
+            } else {
+                if (drawingDirty || pendingPixels.size > 0) {
+                    autoSaveDrawing(drawActiveSlot);
+                }
+                if (statusPollTimer) {
+                    clearTimeout(statusPollTimer);
+                    statusPollTimer = null;
+                }
             }
         });
 
         function updateUI(data, requestTime) {
-            if (requestTime > lastTabInteraction && (data.drawingMode !== undefined || data.animatedMode !== undefined)) {
-                const desiredTab = data.drawingMode ? 'drawing' : (data.animatedMode ? 'animated' : 'sound-reactive');
-                if (desiredTab !== currentTab) {
-                    applyTabVisuals(desiredTab);
-                    if (desiredTab === 'drawing' && !drawingInitialized) {
-                        loadDrawingState();
-                    }
-                }
+            if (requestTime > lastDisplayModeInteraction && (data.drawingMode !== undefined || data.animatedMode !== undefined)) {
+                activeDisplayMode = data.drawingMode ? 'drawing' : (data.animatedMode ? 'animated' : 'sound-reactive');
+                syncDisplayModeIndicators();
             }
 
             if (requestTime > lastModeInteraction) {
@@ -1281,7 +1835,7 @@
                 document.getElementById('info-mode').innerText = data.modeName;
                 syncActiveModeCards();
             }
-            
+
             if (!isDraggingBrightness && (requestTime > lastBrightnessInteraction)) {
                 const bPct = Math.round((data.brightness * 100) / 255);
                 document.getElementById('info-brightness').innerText = `${bPct}%`;
@@ -1297,6 +1851,10 @@
 
             if (requestTime > lastAutoCycleInteraction) {
                 document.getElementById('auto-cycle').checked = data.autoCycle;
+            }
+
+            if (data.clock24Hour !== undefined && requestTime > lastClockFormatInteraction) {
+                updateClockFormatUI(Boolean(data.clock24Hour));
             }
 
             if (requestTime > lastPowerInteraction) {
@@ -1315,6 +1873,7 @@
             }
         }
 
+        // --- Visualizer Mode Cards & Per-Mode Color Controls ---
         const MODE_ICONS = [
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-9 4 18 3-13 3 4h5"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.2-6.8l-1.4 1.4M6.6 17.4l-1.4 1.4m13.6 0l-1.4-1.4M6.6 6.6L5.2 8"/></svg>',
@@ -1387,7 +1946,6 @@
 
         let draggingHueMode = -1;
         const lastColorInteraction = {};
-
         const COLOR_PREFIXES = ['sr', 'anim'];
 
         function updateCardColorVisuals(idx, fullColor, hue) {
@@ -1419,7 +1977,7 @@
         function onModeFullColorChange(idx, fullColor, prefix) {
             lastColorInteraction[idx] = Date.now();
             const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
-            const hue = slider ? parseInt(slider.value) : 160;
+            const hue = slider ? parseInt(slider.value, 10) : 160;
             updateCardColorVisuals(idx, fullColor, hue);
             postSettings({ colorMode: idx, fullColor });
         }
@@ -1438,7 +1996,7 @@
         function onModeHueChange(idx, value) {
             draggingHueMode = -1;
             lastColorInteraction[idx] = Date.now();
-            const hue = parseInt(value);
+            const hue = parseInt(value, 10);
             const cssColor = fastledHueToCss(hue);
             COLOR_PREFIXES.forEach((prefix) => {
                 const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
@@ -1451,10 +2009,10 @@
 
         function syncActiveModeCards() {
             document.querySelectorAll('#modes-container-sr .mode-card').forEach((card, idx) => {
-                card.classList.toggle('active', currentTab === 'sound-reactive' && idx === activeMode);
+                card.classList.toggle('active', activeDisplayMode === 'sound-reactive' && idx === activeMode);
             });
             document.querySelectorAll('#modes-container-anim .mode-card').forEach((card, idx) => {
-                card.classList.toggle('active', currentTab === 'animated' && idx === activeMode);
+                card.classList.toggle('active', activeDisplayMode === 'animated' && idx === activeMode);
             });
         }
 
@@ -1465,7 +2023,7 @@
 
             modes.forEach((mode, idx) => {
                 const card = document.createElement('div');
-                const isCardActive = (isAnimated ? currentTab === 'animated' : currentTab === 'sound-reactive') && idx === activeMode;
+                const isCardActive = (isAnimated ? activeDisplayMode === 'animated' : activeDisplayMode === 'sound-reactive') && idx === activeMode;
                 card.className = `mode-card ${isCardActive ? 'active' : ''}`;
                 card.onclick = () => setMode(idx, isAnimated);
 
@@ -1524,87 +2082,21 @@
 
         let lastPowerInteraction = 0;
         let isSystemOn = true;
-
         let lastModeInteraction = 0;
+
         function setMode(idx, isAnimated = false) {
             lastModeInteraction = Date.now();
-            lastTabInteraction = Date.now();
+            lastDisplayModeInteraction = Date.now();
             activeMode = idx;
+            activeDisplayMode = isAnimated ? 'animated' : 'sound-reactive';
             if (modesList[idx]) {
                 document.getElementById('info-mode').innerText = modesList[idx];
             }
-            applyTabVisuals(isAnimated ? 'animated' : 'sound-reactive');
+            syncDisplayModeIndicators();
             postSettings({ mode: idx, drawingMode: false, animatedMode: isAnimated });
         }
 
-        // --- Tabs & Lite-Brite Drawing Interface ---
-        const MAIN_TABS = ['sound-reactive', 'animated', 'drawing'];
-        const TAB_LABELS = {
-            'sound-reactive': 'Sound Reactive',
-            'animated': 'Animated',
-            'drawing': 'Drawing'
-        };
-
-        function applyTabVisuals(tabName) {
-            if (!MAIN_TABS.includes(tabName)) tabName = 'sound-reactive';
-            currentTab = tabName;
-
-            MAIN_TABS.forEach((name) => {
-                const selected = (name === tabName);
-                const tabEl = document.getElementById(`tab-${name}`);
-                const panelEl = document.getElementById(`panel-${name}`);
-                if (tabEl) {
-                    tabEl.setAttribute('aria-selected', String(selected));
-                    tabEl.tabIndex = selected ? 0 : -1;
-                    tabEl.toggleAttribute('focusgroupstart', selected);
-                    if (selected) {
-                        tabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                    }
-                }
-                if (panelEl) {
-                    panelEl.hidden = !selected;
-                }
-            });
-
-            const modeLabel = document.getElementById('info-mode-label');
-            if (modeLabel) {
-                modeLabel.innerText = TAB_LABELS[tabName] || 'Sound Reactive';
-            }
-            syncActiveModeCards();
-        }
-
-        function onTablistKeydown(e) {
-            const tabIds = MAIN_TABS.map((name) => `tab-${name}`);
-            const curIdx = tabIds.indexOf(document.activeElement.id);
-            if (curIdx === -1) return;
-
-            let nextIdx = -1;
-            if (e.key === 'ArrowRight') {
-                nextIdx = (curIdx + 1) % tabIds.length;
-            } else if (e.key === 'ArrowLeft') {
-                nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
-            } else if (e.key === 'Home') {
-                nextIdx = 0;
-            } else if (e.key === 'End') {
-                nextIdx = tabIds.length - 1;
-            }
-            if (nextIdx !== -1) {
-                e.preventDefault();
-                document.getElementById(tabIds[nextIdx]).focus();
-            }
-        }
-
-        function selectMainTab(tabName) {
-            lastTabInteraction = Date.now();
-            applyTabVisuals(tabName);
-            const isDrawing = (tabName === 'drawing');
-            const isAnimated = (tabName === 'animated');
-            postSettings({ drawingMode: isDrawing, animatedMode: isAnimated });
-            if (isDrawing) {
-                loadDrawingState();
-            }
-        }
-
+        // --- Lite-Brite Drawing Interface ---
         const livePixels = new Uint8Array(MATRIX_W * MATRIX_H * 3);
         let drawTool = 'draw';
         let drawColorRgb = fastledHueToRgb(128);
@@ -1613,6 +2105,12 @@
         let strokeErasing = false;
         const pendingPixels = new Map();
         let pixelFlushTimer = null;
+        let drawingDirty = false;
+        let autoSaveTimer = null;
+        let saveFeedbackTimer = null;
+        let isAutoSaving = false;
+        let autoSavePromise = null;
+        let drawEditGeneration = 0;
 
         function buildLiteBriteUI() {
             const grid = document.getElementById('litebrite-grid');
@@ -1631,6 +2129,9 @@
                 e.preventDefault();
                 grid.setPointerCapture(e.pointerId);
                 isPainting = true;
+                lastDisplayModeInteraction = Date.now();
+                activeDisplayMode = 'drawing';
+                syncDisplayModeIndicators();
                 const idx = parseInt(peg.dataset.idx, 10);
                 if (drawTool === 'erase') {
                     strokeErasing = true;
@@ -1657,7 +2158,9 @@
             const finishStroke = () => {
                 if (!isPainting) return;
                 isPainting = false;
-                flushPendingPixels();
+                flushPendingPixels().then(() => {
+                    if (drawingDirty) scheduleAutoSave(500);
+                });
             };
             grid.addEventListener('pointerup', finishStroke);
             grid.addEventListener('pointercancel', finishStroke);
@@ -1706,6 +2209,13 @@
             livePixels[base + 1] = g;
             livePixels[base + 2] = b;
             updatePegVisual(idx);
+            renderThumbFromLive(drawActiveSlot);
+            drawingDirty = true;
+            drawEditGeneration++;
+            if (autoSaveTimer) {
+                clearTimeout(autoSaveTimer);
+                autoSaveTimer = null;
+            }
             pendingPixels.set(idx, [idx, r, g, b]);
             if (!pixelFlushTimer) {
                 pixelFlushTimer = setTimeout(flushPendingPixels, 55);
@@ -1713,31 +2223,118 @@
         }
 
         let isFlushingPixels = false;
+        let flushPixelsPromise = null;
 
         async function flushPendingPixels() {
             if (pixelFlushTimer) {
                 clearTimeout(pixelFlushTimer);
                 pixelFlushTimer = null;
             }
-            if (isFlushingPixels || pendingPixels.size === 0) return;
-            isFlushingPixels = true;
-            inFlightCommands++;
-            const batch = Array.from(pendingPixels.values());
-            pendingPixels.clear();
-            try {
-                await fetchWithTimeout('/api/drawing/pixels', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ p: batch })
-                }, 3000);
-            } catch (err) {
-                console.error('Failed to send drawing pixels:', err);
-            } finally {
-                isFlushingPixels = false;
-                inFlightCommands = Math.max(0, inFlightCommands - 1);
-                if (pendingPixels.size > 0) {
-                    pixelFlushTimer = setTimeout(flushPendingPixels, 20);
+            if (flushPixelsPromise) {
+                await flushPixelsPromise;
+            }
+            if (pendingPixels.size === 0) return;
+
+            flushPixelsPromise = (async () => {
+                while (pendingPixels.size > 0) {
+                    isFlushingPixels = true;
+                    inFlightCommands++;
+                    const batch = Array.from(pendingPixels.values());
+                    pendingPixels.clear();
+                    try {
+                        await fetchWithTimeout('/api/drawing/pixels', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ p: batch })
+                        }, 3000);
+                    } catch (err) {
+                        console.error('Failed to send drawing pixels:', err);
+                    } finally {
+                        isFlushingPixels = false;
+                        inFlightCommands = Math.max(0, inFlightCommands - 1);
+                    }
                 }
+            })();
+
+            try {
+                await flushPixelsPromise;
+            } finally {
+                flushPixelsPromise = null;
+            }
+        }
+
+        function showSaveFeedback(text, clearAfterMs = 1800) {
+            const feedback = document.getElementById('save-feedback');
+            if (!feedback) return;
+            if (saveFeedbackTimer) {
+                clearTimeout(saveFeedbackTimer);
+                saveFeedbackTimer = null;
+            }
+            feedback.innerText = text;
+            if (clearAfterMs > 0) {
+                saveFeedbackTimer = setTimeout(() => {
+                    feedback.innerText = '';
+                    saveFeedbackTimer = null;
+                }, clearAfterMs);
+            }
+        }
+
+        function scheduleAutoSave(delayMs = 500) {
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            const targetSlot = drawActiveSlot;
+            autoSaveTimer = setTimeout(() => {
+                autoSaveTimer = null;
+                autoSaveDrawing(targetSlot);
+            }, delayMs);
+        }
+
+        async function autoSaveDrawing(slot = drawActiveSlot) {
+            if (autoSaveTimer) {
+                clearTimeout(autoSaveTimer);
+                autoSaveTimer = null;
+            }
+            if (autoSavePromise) {
+                await autoSavePromise;
+            }
+            if (!drawingDirty && pendingPixels.size === 0) return;
+
+            isAutoSaving = true;
+            const startGen = drawEditGeneration;
+            showSaveFeedback('Saving...', 0);
+            autoSavePromise = (async () => {
+                try {
+                    await flushPendingPixels();
+                    inFlightCommands++;
+                    try {
+                        const res = await fetchWithTimeout('/api/drawing/save', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ slot })
+                        }, 4000);
+                        if (res.ok) {
+                            if (drawEditGeneration === startGen) {
+                                drawingDirty = false;
+                            }
+                            if (slot === drawActiveSlot) {
+                                renderThumbFromLive(slot);
+                            }
+                            showSaveFeedback(`Saved to Slot ${slot + 1}`, 1800);
+                        }
+                    } finally {
+                        inFlightCommands = Math.max(0, inFlightCommands - 1);
+                    }
+                } catch (err) {
+                    console.error('Failed to auto-save drawing:', err);
+                    showSaveFeedback('Save failed', 2500);
+                } finally {
+                    isAutoSaving = false;
+                    autoSavePromise = null;
+                }
+            })();
+
+            await autoSavePromise;
+            if (drawingDirty && !isPainting && slot === drawActiveSlot) {
+                scheduleAutoSave(400);
             }
         }
 
@@ -1865,8 +2462,6 @@
             }
             const lbl = document.getElementById('active-slot-label');
             if (lbl) lbl.innerText = `Slot ${slot + 1}`;
-            const btn = document.getElementById('save-slot-btn');
-            if (btn) btn.innerText = `Save to Slot ${slot + 1}`;
         }
 
         async function loadDrawingState() {
@@ -1890,9 +2485,16 @@
         }
 
         async function clearDrawingCanvas() {
+            if (autoSaveTimer) {
+                clearTimeout(autoSaveTimer);
+                autoSaveTimer = null;
+            }
             pendingPixels.clear();
             livePixels.fill(0);
             for (let p = 0; p < MATRIX_W * MATRIX_H; p++) updatePegVisual(p);
+            renderThumbFromLive(drawActiveSlot);
+            drawingDirty = true;
+            drawEditGeneration++;
             inFlightCommands++;
             try {
                 await fetchWithTimeout('/api/drawing/clear', { method: 'POST' }, 3000);
@@ -1901,35 +2503,18 @@
             } finally {
                 inFlightCommands = Math.max(0, inFlightCommands - 1);
             }
-        }
-
-        async function saveCurrentDrawing() {
-            await flushPendingPixels();
-            const feedback = document.getElementById('save-feedback');
-            inFlightCommands++;
-            try {
-                const res = await fetchWithTimeout('/api/drawing/save', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ slot: drawActiveSlot })
-                }, 4000);
-                if (res.ok) {
-                    renderThumbFromLive(drawActiveSlot);
-                    if (feedback) {
-                        feedback.innerText = `Saved to Slot ${drawActiveSlot + 1}!`;
-                        setTimeout(() => { feedback.innerText = ''; }, 2000);
-                    }
-                }
-            } catch (err) {
-                console.error('Failed to save drawing:', err);
-            } finally {
-                inFlightCommands = Math.max(0, inFlightCommands - 1);
-            }
+            await autoSaveDrawing(drawActiveSlot);
         }
 
         async function loadDrawingSlot(slot) {
-            await flushPendingPixels();
+            if (drawingDirty || pendingPixels.size > 0) {
+                await autoSaveDrawing(drawActiveSlot);
+            }
             setActiveSlotUI(slot);
+            drawingDirty = false;
+            lastDisplayModeInteraction = Date.now();
+            activeDisplayMode = 'drawing';
+            syncDisplayModeIndicators();
             inFlightCommands++;
             try {
                 const res = await fetchWithTimeout('/api/drawing/load', {
@@ -1948,34 +2533,33 @@
             }
         }
 
-        buildLiteBriteUI();
-
+        // --- Settings & Power Controls ---
         let isDraggingBrightness = false;
         let lastBrightnessInteraction = 0;
-        
+
         function onBrightnessInput(value) {
             isDraggingBrightness = true;
             const pct = Math.round((value * 100) / 255);
             document.getElementById('brightness-val').innerText = `${pct}%`;
             document.getElementById('info-brightness').innerText = `${pct}%`;
         }
-        
+
         function onBrightnessChange(value) {
             isDraggingBrightness = false;
             lastBrightnessInteraction = Date.now();
-            postSettings({ brightness: parseInt(value) });
+            postSettings({ brightness: parseInt(value, 10) });
         }
 
         let isDraggingGain = false;
         let lastGainInteraction = 0;
-        
+
         function onGainInput(value) {
             isDraggingGain = true;
             const valNum = parseFloat(value).toFixed(1);
             document.getElementById('gain-val').innerText = `${valNum}x`;
             document.getElementById('info-gain').innerText = `${valNum}x`;
         }
-        
+
         function onGainChange(value) {
             isDraggingGain = false;
             lastGainInteraction = Date.now();
@@ -1989,6 +2573,39 @@
             postSettings({ autoCycle: enabled });
         }
 
+        let lastClockFormatInteraction = 0;
+
+        function updateClockFormatUI(is24h) {
+            const btn12 = document.getElementById('clock-fmt-12h');
+            const btn24 = document.getElementById('clock-fmt-24h');
+            if (btn12) {
+                btn12.classList.toggle('active', !is24h);
+                btn12.setAttribute('aria-checked', String(!is24h));
+                btn12.tabIndex = is24h ? -1 : 0;
+            }
+            if (btn24) {
+                btn24.classList.toggle('active', is24h);
+                btn24.setAttribute('aria-checked', String(is24h));
+                btn24.tabIndex = is24h ? 0 : -1;
+            }
+        }
+
+        function setClock24Hour(is24h) {
+            lastClockFormatInteraction = Date.now();
+            updateClockFormatUI(is24h);
+            postSettings({ clock24Hour: is24h });
+        }
+
+        function onClockFormatKeydown(e) {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                const isCurrently24 = document.getElementById('clock-fmt-24h')?.classList.contains('active');
+                const next24 = !isCurrently24;
+                setClock24Hour(next24);
+                document.getElementById(next24 ? 'clock-fmt-24h' : 'clock-fmt-12h')?.focus();
+            }
+        }
+
         function updatePowerUI(on) {
             isSystemOn = on;
             const btn = document.getElementById('power-button');
@@ -2000,7 +2617,7 @@
                 document.body.classList.add('system-off');
             }
         }
-        
+
         function togglePowerState() {
             const newState = !isSystemOn;
             updatePowerUI(newState);
@@ -2008,6 +2625,9 @@
             postSettings({ on: newState });
         }
 
+        // --- Init ---
+        buildLiteBriteUI();
+        navigateTo(parsePageFromHash(), { pushHash: false, animate: false, focus: false, force: true });
         fetchStatus();
     </script>
 </body>

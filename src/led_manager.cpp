@@ -12,6 +12,7 @@ static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
 static bool autoCycleEnabled = false;
 static bool drawingModeEnabled = false;
 static bool animatedModeEnabled = false;
+static bool clock24HourEnabled = false;
 static bool modeFullColor[MODE_COUNT];
 static uint8_t modeHue[MODE_COUNT];
 static bool colorConfigInitialized = false;
@@ -270,6 +271,20 @@ void setAnimatedMode(bool enabled, bool saveToPrefs) {
         Serial.printf("[LED] Animated mode: %s\n", enabled ? "ON" : "OFF");
         if (saveToPrefs) {
             SettingsManager::saveAnimatedMode(enabled);
+        }
+    }
+}
+
+bool isClock24Hour() {
+    return clock24HourEnabled;
+}
+
+void setClock24Hour(bool enabled, bool saveToPrefs) {
+    if (clock24HourEnabled != enabled) {
+        clock24HourEnabled = enabled;
+        Serial.printf("[LED] Clock format: %s\n", enabled ? "24H" : "12H");
+        if (saveToPrefs) {
+            SettingsManager::saveClock24Hour(enabled);
         }
     }
 }

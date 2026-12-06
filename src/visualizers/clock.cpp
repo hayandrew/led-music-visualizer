@@ -87,15 +87,18 @@ void drawClock() {
     struct tm timeinfo;
     localtime_r(&now, &timeinfo);
 
-    // 12-hour format with leading zero (01..12) to keep the 2x2 square balanced
-    int hour12 = timeinfo.tm_hour % 12;
-    if (hour12 == 0) {
-        hour12 = 12;
+    // 12-hour (01..12) or 24-hour (00..23) format with leading zero to keep the 2x2 square balanced
+    int displayHour = timeinfo.tm_hour;
+    if (!LEDManager::isClock24Hour()) {
+        displayHour = displayHour % 12;
+        if (displayHour == 0) {
+            displayHour = 12;
+        }
     }
     int minute = timeinfo.tm_min;
 
-    uint8_t hTens = hour12 / 10;
-    uint8_t hOnes = hour12 % 10;
+    uint8_t hTens = displayHour / 10;
+    uint8_t hOnes = displayHour % 10;
     uint8_t mTens = minute / 10;
     uint8_t mOnes = minute % 10;
 
