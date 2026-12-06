@@ -313,10 +313,20 @@
             gap: 6px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             margin-bottom: 18px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            scroll-snap-type: inline proximity;
+        }
+
+        .panel-tabs::-webkit-scrollbar {
+            display: none;
         }
 
         .panel-tab {
             position: relative;
+            flex: none;
+            white-space: nowrap;
+            scroll-snap-align: start;
             display: inline-flex;
             align-items: center;
             gap: 8px;
@@ -1039,7 +1049,7 @@
 
         <div class="header-right">
             <div class="status-item">
-                <span class="label">Visualizer</span>
+                <span class="label" id="info-mode-label">Sound Reactive</span>
                 <span id="info-mode" class="val">White Waveform</span>
             </div>
             <div class="status-item">
@@ -1088,9 +1098,13 @@
 
         <div class="card" id="modes-panel">
             <div class="panel-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Display mode" onkeydown="onTablistKeydown(event)">
-                <button type="button" role="tab" id="tab-visualizer" class="panel-tab" aria-selected="true" tabindex="0" focusgroupstart onclick="selectMainTab('visualizer')">
+                <button type="button" role="tab" id="tab-sound-reactive" class="panel-tab" aria-selected="true" tabindex="0" focusgroupstart onclick="selectMainTab('sound-reactive')">
                     <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                    <span>Visualizer</span>
+                    <span>Sound Reactive</span>
+                </button>
+                <button type="button" role="tab" id="tab-animated" class="panel-tab" aria-selected="false" tabindex="-1" onclick="selectMainTab('animated')">
+                    <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                    <span>Animated</span>
                 </button>
                 <button type="button" role="tab" id="tab-drawing" class="panel-tab" aria-selected="false" tabindex="-1" onclick="selectMainTab('drawing')">
                     <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
@@ -1098,9 +1112,15 @@
                 </button>
             </div>
 
-            <div role="tabpanel" id="panel-visualizer" aria-labelledby="tab-visualizer">
-                <div class="modes-grid" id="modes-container">
-                    <!-- Modes dynamically injected -->
+            <div role="tabpanel" id="panel-sound-reactive" aria-labelledby="tab-sound-reactive">
+                <div class="modes-grid" id="modes-container-sr">
+                    <!-- Sound Reactive modes dynamically injected -->
+                </div>
+            </div>
+
+            <div role="tabpanel" id="panel-animated" aria-labelledby="tab-animated" hidden>
+                <div class="modes-grid" id="modes-container-anim">
+                    <!-- Animated modes dynamically injected -->
                 </div>
             </div>
 
@@ -1168,7 +1188,7 @@
 
         let modesList = [];
         let activeMode = 0;
-        let currentTab = 'visualizer';
+        let currentTab = 'sound-reactive';
         let lastTabInteraction = 0;
         let drawingInitialized = false;
         let maxObservedVolume = 100;
@@ -1246,8 +1266,8 @@
         });
 
         function updateUI(data, requestTime) {
-            if (requestTime > lastTabInteraction && data.drawingMode !== undefined) {
-                const desiredTab = data.drawingMode ? 'drawing' : 'visualizer';
+            if (requestTime > lastTabInteraction && (data.drawingMode !== undefined || data.animatedMode !== undefined)) {
+                const desiredTab = data.drawingMode ? 'drawing' : (data.animatedMode ? 'animated' : 'sound-reactive');
                 if (desiredTab !== currentTab) {
                     applyTabVisuals(desiredTab);
                     if (desiredTab === 'drawing' && !drawingInitialized) {
@@ -1259,9 +1279,7 @@
             if (requestTime > lastModeInteraction) {
                 activeMode = data.mode;
                 document.getElementById('info-mode').innerText = data.modeName;
-                document.querySelectorAll('.mode-card').forEach((card, idx) => {
-                    card.classList.toggle('active', !data.drawingMode && idx === activeMode);
-                });
+                syncActiveModeCards();
             }
             
             if (!isDraggingBrightness && (requestTime > lastBrightnessInteraction)) {
@@ -1323,6 +1341,19 @@
             'Minimalist stacked square digital clock with hours on top and minutes below.'
         ];
 
+        const ANIMATED_MODE_DESCS = [
+            'Flowing white oscilloscope-style sine wave sweeping smoothly across the matrix.',
+            'Glowing firefly particles rising and drifting upward continuously.',
+            'Flowing rainbow color wave traveling smoothly across the matrix.',
+            'Expanding concentric circular rings pulsing rhythmically across the matrix.',
+            'Slow moving, organic heat bubbles drifting upward with a gentle glow.',
+            'Matrix-inspired vertical code rain falling with smoothly shifting speeds.',
+            '7-band vertical equalizer dancing smoothly with animated frequency waves.',
+            'Pulsing concentric tunnels expanding smoothly from the center.',
+            'Classic 8-bit platformer character running steadily across the matrix.',
+            'Minimalist stacked square digital clock with hours on top and minutes below.'
+        ];
+
         const FASTLED_STOPS = [
             [255, 0, 0],
             [255, 127, 0],
@@ -1357,17 +1388,22 @@
         let draggingHueMode = -1;
         const lastColorInteraction = {};
 
-        function updateCardColorVisuals(idx, fullColor, hue) {
-            const toggle = document.getElementById(`mode-fc-${idx}`);
-            const row = document.getElementById(`mode-hue-row-${idx}`);
-            const slider = document.getElementById(`mode-hue-${idx}`);
-            if (!toggle || !row || !slider) return;
+        const COLOR_PREFIXES = ['sr', 'anim'];
 
-            toggle.checked = fullColor;
-            slider.value = hue;
-            slider.disabled = fullColor;
-            row.classList.toggle('disabled', fullColor);
-            row.style.setProperty('--hue-color', fastledHueToCss(hue));
+        function updateCardColorVisuals(idx, fullColor, hue) {
+            const cssColor = fastledHueToCss(hue);
+            COLOR_PREFIXES.forEach((prefix) => {
+                const toggle = document.getElementById(`mode-fc-${prefix}-${idx}`);
+                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
+                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
+                if (!toggle || !row || !slider) return;
+
+                toggle.checked = fullColor;
+                slider.value = hue;
+                slider.disabled = fullColor;
+                row.classList.toggle('disabled', fullColor);
+                row.style.setProperty('--hue-color', cssColor);
+            });
         }
 
         function syncModeColorControls(fullColors, hues, requestTime) {
@@ -1380,9 +1416,9 @@
             }
         }
 
-        function onModeFullColorChange(idx, fullColor) {
+        function onModeFullColorChange(idx, fullColor, prefix) {
             lastColorInteraction[idx] = Date.now();
-            const slider = document.getElementById(`mode-hue-${idx}`);
+            const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
             const hue = slider ? parseInt(slider.value) : 160;
             updateCardColorVisuals(idx, fullColor, hue);
             postSettings({ colorMode: idx, fullColor });
@@ -1390,38 +1426,55 @@
 
         function onModeHueInput(idx, value) {
             draggingHueMode = idx;
-            const row = document.getElementById(`mode-hue-row-${idx}`);
-            if (row) {
-                row.style.setProperty('--hue-color', fastledHueToCss(value));
-            }
+            const cssColor = fastledHueToCss(value);
+            COLOR_PREFIXES.forEach((prefix) => {
+                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
+                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
+                if (row) row.style.setProperty('--hue-color', cssColor);
+                if (slider && slider.value !== String(value)) slider.value = value;
+            });
         }
 
         function onModeHueChange(idx, value) {
             draggingHueMode = -1;
             lastColorInteraction[idx] = Date.now();
             const hue = parseInt(value);
-            const row = document.getElementById(`mode-hue-row-${idx}`);
-            if (row) {
-                row.style.setProperty('--hue-color', fastledHueToCss(hue));
-            }
+            const cssColor = fastledHueToCss(hue);
+            COLOR_PREFIXES.forEach((prefix) => {
+                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
+                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
+                if (row) row.style.setProperty('--hue-color', cssColor);
+                if (slider) slider.value = hue;
+            });
             postSettings({ colorMode: idx, hue });
         }
 
-        function buildModeCards(modes, fullColors = [], hues = []) {
-            const container = document.getElementById('modes-container');
+        function syncActiveModeCards() {
+            document.querySelectorAll('#modes-container-sr .mode-card').forEach((card, idx) => {
+                card.classList.toggle('active', currentTab === 'sound-reactive' && idx === activeMode);
+            });
+            document.querySelectorAll('#modes-container-anim .mode-card').forEach((card, idx) => {
+                card.classList.toggle('active', currentTab === 'animated' && idx === activeMode);
+            });
+        }
+
+        function buildModeCardsForContainer(containerId, prefix, isAnimated, descs, modes, fullColors, hues) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
             container.innerHTML = '';
-            
+
             modes.forEach((mode, idx) => {
                 const card = document.createElement('div');
-                card.className = `mode-card ${idx === activeMode ? 'active' : ''}`;
-                card.onclick = () => setMode(idx);
-                
+                const isCardActive = (isAnimated ? currentTab === 'animated' : currentTab === 'sound-reactive') && idx === activeMode;
+                card.className = `mode-card ${isCardActive ? 'active' : ''}`;
+                card.onclick = () => setMode(idx, isAnimated);
+
                 const icon = MODE_ICONS[idx] || MODE_ICONS[0];
-                const desc = MODE_DESCS[idx] || 'Dynamic visual effects.';
+                const desc = descs[idx] || 'Dynamic visual effects.';
                 const isFullColor = (fullColors[idx] !== undefined) ? fullColors[idx] : true;
                 const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
                 const cssColor = fastledHueToCss(hue);
-                
+
                 card.innerHTML = `
                     <div class="mode-header">
                         <div class="mode-icon">${icon}</div>
@@ -1432,20 +1485,25 @@
                     </div>
                     <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
                         <div class="color-toggle-row">
-                            <label class="color-toggle-label" for="mode-fc-${idx}">Full Color</label>
+                            <label class="color-toggle-label" for="mode-fc-${prefix}-${idx}">Full Color</label>
                             <label class="switch switch-sm">
-                                <input type="checkbox" role="switch" id="mode-fc-${idx}" ${isFullColor ? 'checked' : ''} aria-label="Full color for ${mode}" onchange="onModeFullColorChange(${idx}, this.checked)">
+                                <input type="checkbox" role="switch" id="mode-fc-${prefix}-${idx}" ${isFullColor ? 'checked' : ''} aria-label="Full color for ${mode}" onchange="onModeFullColorChange(${idx}, this.checked, '${prefix}')">
                                 <span class="slider"></span>
                             </label>
                         </div>
-                        <div class="hue-slider-row ${isFullColor ? 'disabled' : ''}" id="mode-hue-row-${idx}" style="--hue-color: ${cssColor}">
+                        <div class="hue-slider-row ${isFullColor ? 'disabled' : ''}" id="mode-hue-row-${prefix}-${idx}" style="--hue-color: ${cssColor}">
                             <span class="hue-swatch" aria-hidden="true"></span>
-                            <input type="range" class="hue-slider" id="mode-hue-${idx}" min="0" max="255" value="${hue}" ${isFullColor ? 'disabled' : ''} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
+                            <input type="range" class="hue-slider" id="mode-hue-${prefix}-${idx}" min="0" max="255" value="${hue}" ${isFullColor ? 'disabled' : ''} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
                         </div>
                     </div>
                 `;
                 container.appendChild(card);
             });
+        }
+
+        function buildModeCards(modes, fullColors = [], hues = []) {
+            buildModeCardsForContainer('modes-container-sr', 'sr', false, MODE_DESCS, modes, fullColors, hues);
+            buildModeCardsForContainer('modes-container-anim', 'anim', true, ANIMATED_MODE_DESCS, modes, fullColors, hues);
         }
 
         async function postSettings(settings) {
@@ -1468,41 +1526,71 @@
         let isSystemOn = true;
 
         let lastModeInteraction = 0;
-        function setMode(idx) {
+        function setMode(idx, isAnimated = false) {
             lastModeInteraction = Date.now();
             lastTabInteraction = Date.now();
-            applyTabVisuals('visualizer');
-            postSettings({ mode: idx });
+            activeMode = idx;
+            if (modesList[idx]) {
+                document.getElementById('info-mode').innerText = modesList[idx];
+            }
+            applyTabVisuals(isAnimated ? 'animated' : 'sound-reactive');
+            postSettings({ mode: idx, drawingMode: false, animatedMode: isAnimated });
         }
 
         // --- Tabs & Lite-Brite Drawing Interface ---
+        const MAIN_TABS = ['sound-reactive', 'animated', 'drawing'];
+        const TAB_LABELS = {
+            'sound-reactive': 'Sound Reactive',
+            'animated': 'Animated',
+            'drawing': 'Drawing'
+        };
+
         function applyTabVisuals(tabName) {
+            if (!MAIN_TABS.includes(tabName)) tabName = 'sound-reactive';
             currentTab = tabName;
-            const isDrawing = (tabName === 'drawing');
-            const tabViz = document.getElementById('tab-visualizer');
-            const tabDraw = document.getElementById('tab-drawing');
-            const panelViz = document.getElementById('panel-visualizer');
-            const panelDraw = document.getElementById('panel-drawing');
 
-            tabViz.setAttribute('aria-selected', String(!isDrawing));
-            tabViz.tabIndex = isDrawing ? -1 : 0;
-            tabViz.toggleAttribute('focusgroupstart', !isDrawing);
+            MAIN_TABS.forEach((name) => {
+                const selected = (name === tabName);
+                const tabEl = document.getElementById(`tab-${name}`);
+                const panelEl = document.getElementById(`panel-${name}`);
+                if (tabEl) {
+                    tabEl.setAttribute('aria-selected', String(selected));
+                    tabEl.tabIndex = selected ? 0 : -1;
+                    tabEl.toggleAttribute('focusgroupstart', selected);
+                    if (selected) {
+                        tabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                }
+                if (panelEl) {
+                    panelEl.hidden = !selected;
+                }
+            });
 
-            tabDraw.setAttribute('aria-selected', String(isDrawing));
-            tabDraw.tabIndex = isDrawing ? 0 : -1;
-            tabDraw.toggleAttribute('focusgroupstart', isDrawing);
-
-            panelViz.hidden = isDrawing;
-            panelDraw.hidden = !isDrawing;
+            const modeLabel = document.getElementById('info-mode-label');
+            if (modeLabel) {
+                modeLabel.innerText = TAB_LABELS[tabName] || 'Sound Reactive';
+            }
+            syncActiveModeCards();
         }
 
         function onTablistKeydown(e) {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            const tabIds = MAIN_TABS.map((name) => `tab-${name}`);
+            const curIdx = tabIds.indexOf(document.activeElement.id);
+            if (curIdx === -1) return;
+
+            let nextIdx = -1;
+            if (e.key === 'ArrowRight') {
+                nextIdx = (curIdx + 1) % tabIds.length;
+            } else if (e.key === 'ArrowLeft') {
+                nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
+            } else if (e.key === 'Home') {
+                nextIdx = 0;
+            } else if (e.key === 'End') {
+                nextIdx = tabIds.length - 1;
+            }
+            if (nextIdx !== -1) {
                 e.preventDefault();
-                const next = document.activeElement.id === 'tab-visualizer'
-                    ? document.getElementById('tab-drawing')
-                    : document.getElementById('tab-visualizer');
-                next.focus();
+                document.getElementById(tabIds[nextIdx]).focus();
             }
         }
 
@@ -1510,7 +1598,8 @@
             lastTabInteraction = Date.now();
             applyTabVisuals(tabName);
             const isDrawing = (tabName === 'drawing');
-            postSettings({ drawingMode: isDrawing });
+            const isAnimated = (tabName === 'animated');
+            postSettings({ drawingMode: isDrawing, animatedMode: isAnimated });
             if (isDrawing) {
                 loadDrawingState();
             }

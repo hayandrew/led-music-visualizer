@@ -42,6 +42,14 @@ namespace AudioProcessor {
 
     // Resume audio capture and hardware clocks after waking up
     void resume();
+
+    // Animated mode: ignore microphone input and generate smooth procedural signals
+    void setAnimatedMode(bool enabled);
+    bool isAnimatedMode();
+    void updateAnimated();
+
+    // Live microphone volume envelope (returns 0 while animated mode is active)
+    float getLiveVolumeEnvelope();
 }
 
 

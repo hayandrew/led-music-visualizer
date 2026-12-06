@@ -3,6 +3,8 @@
 #include "settings_manager.h"
 #include "driver/i2s.h"
 #include "arduinoFFT.h"
+#include <FastLED.h>
+#include <math.h>
 
 static float audioBuffer[I2S_BUFFER_SIZE];
 static volatile float volumeEnvelope = 0.0f;
@@ -10,6 +12,13 @@ static volatile float peakAmplitude = 0.0f;
 static volatile bool newBufferReady = false;
 static volatile float audioGain = 0.7f;
 static volatile bool captureEnabled = true;
+static volatile bool animatedMode = false;
+
+// Procedural animation buffers used when animatedMode is enabled (ignores mic input)
+static float simAudioBuffer[I2S_BUFFER_SIZE];
+static float simFrequencyBands[7] = {0};
+static float simVolumeEnvelope = 0.0f;
+static float simPeakAmplitude = 0.0f;
 
 static TaskHandle_t audioTaskHandle = NULL;
 
@@ -33,8 +42,8 @@ void audioCaptureTask(void* parameter) {
     Serial.println("[Audio] Capture task started.");
 
     while (true) {
-        if (!captureEnabled) {
-            vTaskDelay(pdMS_TO_TICKS(100));
+        if (!captureEnabled || animatedMode) {
+            vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
 
@@ -160,15 +169,19 @@ void init() {
 }
 
 float getVolumeEnvelope() {
-    return volumeEnvelope;
+    return animatedMode ? simVolumeEnvelope : volumeEnvelope;
+}
+
+float getLiveVolumeEnvelope() {
+    return animatedMode ? 0.0f : volumeEnvelope;
 }
 
 float getPeakAmplitude() {
-    return peakAmplitude;
+    return animatedMode ? simPeakAmplitude : peakAmplitude;
 }
 
 float* getAudioBuffer() {
-    return audioBuffer;
+    return animatedMode ? simAudioBuffer : audioBuffer;
 }
 
 bool isNewBufferReady() {
@@ -180,7 +193,7 @@ void clearNewBufferFlag() {
 }
 
 float* getFrequencyBands() {
-    return frequencyBands;
+    return animatedMode ? simFrequencyBands : frequencyBands;
 }
 
 uint8_t getNumBands() {
@@ -306,6 +319,80 @@ void resume() {
         Serial.println("[Audio] I2S started and capture task resumed.");
     } else {
         Serial.printf("[Audio] ERROR: Failed to resume I2S: %d\n", err);
+    }
+}
+
+void setAnimatedMode(bool enabled) {
+    if (animatedMode == enabled) return;
+    animatedMode = enabled;
+    newBufferReady = false;
+    if (enabled) {
+        volumeEnvelope = 0.0f;
+        peakAmplitude = 0.0f;
+        updateAnimated();
+        Serial.println("[Audio] Animated mode ON (ignoring microphone input).");
+    } else {
+        Serial.println("[Audio] Animated mode OFF (using live microphone input).");
+    }
+}
+
+bool isAnimatedMode() {
+    return animatedMode;
+}
+
+void updateAnimated() {
+    unsigned long nowMs = millis();
+    static unsigned long lastUpdateMs = 0;
+    static unsigned long nextBeatMs = 0;
+    static float beatImpulse = 0.0f;
+
+    float dt = (lastUpdateMs == 0) ? 0.016f : (float)(nowMs - lastUpdateMs) * 0.001f;
+    if (dt < 0.0f || dt > 0.1f) dt = 0.016f;
+    lastUpdateMs = nowMs;
+
+    float t = (float)nowMs * 0.001f;
+
+    // Organic rhythmic beat pulse (natural variation between ~580ms and ~920ms)
+    bool beatTriggered = false;
+    if (nowMs >= nextBeatMs) {
+        beatTriggered = true;
+        beatImpulse = 1.0f;
+        nextBeatMs = nowMs + 580UL + (unsigned long)random(0, 340);
+    } else {
+        beatImpulse *= expf(-dt * 4.5f);
+    }
+
+    // 7 smoothly evolving procedural frequency bands (0.0 .. 1.0)
+    for (int i = 0; i < 7; i++) {
+        float wave1 = 0.5f + 0.5f * sinf(t * (1.7f + i * 0.43f) + i * 1.15f);
+        float wave2 = 0.5f + 0.5f * sinf(t * (2.9f - i * 0.21f) - i * 0.85f);
+        float energy = 0.18f + 0.42f * wave1 + 0.22f * wave2;
+        float beatWeight = (i <= 1) ? 0.48f : (i <= 3 ? 0.28f : 0.18f);
+        float val = energy * (i <= 1 ? 0.65f : 1.0f) + beatImpulse * beatWeight;
+        if (val > 1.0f) val = 1.0f;
+        if (val < 0.08f) val = 0.08f;
+        simFrequencyBands[i] = simFrequencyBands[i] * 0.35f + val * 0.65f;
+    }
+
+    // Smooth volume envelope and transient-rich peak amplitude (drives ripples, rain, Mario)
+    simVolumeEnvelope = 700.0f + 500.0f * (0.5f + 0.5f * sinf(t * 1.3f)) + beatImpulse * 900.0f;
+    float basePeak = 900.0f + 350.0f * (0.5f + 0.5f * sinf(t * 1.6f));
+    if (beatTriggered) {
+        simPeakAmplitude = basePeak + 950.0f;
+    } else {
+        simPeakAmplitude = basePeak + beatImpulse * 500.0f;
+    }
+
+    // Fast periodic multi-harmonic waveform using FastLED sin8() (drives White Waveform)
+    float waveAmp = 1050.0f + 550.0f * (0.4f + 0.6f * beatImpulse);
+    uint8_t p1 = (uint8_t)(nowMs / 8);
+    uint8_t p2 = (uint8_t)(255 - (nowMs / 5));
+    uint8_t p3 = (uint8_t)(nowMs / 3);
+    for (uint16_t i = 0; i < I2S_BUFFER_SIZE; i++) {
+        float s1 = ((float)sin8((uint8_t)(i * 2 + p1)) - 128.0f) / 128.0f;
+        float s2 = ((float)sin8((uint8_t)(i * 5 + p2)) - 128.0f) / 128.0f;
+        float s3 = ((float)sin8((uint8_t)(i * 9 + p3)) - 128.0f) / 128.0f;
+        simAudioBuffer[i] = (0.58f * s1 + 0.30f * s2 + 0.12f * s3) * waveAmp;
     }
 }
 

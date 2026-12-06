@@ -8,37 +8,59 @@
 #include <WebServer.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <lwip/sockets.h>
+#include <errno.h>
 
 namespace WebManager {
 
 static bool systemOn = true;
 static WebServer server(80);
 static QueueHandle_t statusQueue = NULL;
+static const char UI_ETAG[] = "\"" __DATE__ " " __TIME__ "\"";
 
 static void sendChunkedBytes(int code, const char* contentType, const uint8_t* data, size_t totalLen, bool gzipped = false) {
     WiFiClient client = server.client();
     client.setNoDelay(true);
-    client.setTimeout(1); // Never block the LED loop for 5-10s on a dead client
 
     if (gzipped) {
         server.sendHeader("Content-Encoding", "gzip");
         server.sendHeader("Cache-Control", "no-cache");
+        server.sendHeader("ETag", UI_ETAG);
     }
     server.setContentLength(totalLen);
     server.send(code, contentType, "");
 
+    int fd = client.fd();
+    if (fd < 0) return;
+
     const size_t CHUNK_SIZE = 512;
     size_t offset = 0;
+    unsigned long lastProgressMs = millis();
+    unsigned long lastLedMs = millis();
+
     while (offset < totalLen && client.connected()) {
         size_t chunk = min(CHUNK_SIZE, totalLen - offset);
-        size_t written = client.write(data + offset, chunk);
-        if (written == 0) {
-            Serial.printf("[WebManager] Chunked send stalled at %u/%u bytes\n",
-                          (unsigned)offset, (unsigned)totalLen);
+        int sent = lwip_send(fd, data + offset, chunk, MSG_DONTWAIT);
+        if (sent > 0) {
+            offset += (size_t)sent;
+            lastProgressMs = millis();
+        } else if (sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOMEM)) {
+            if (millis() - lastProgressMs > 8000) {
+                Serial.printf("[WebManager] Non-blocking send timed out at %u/%u bytes\n",
+                              (unsigned)offset, (unsigned)totalLen);
+                break;
+            }
+            // Keep LED animations alive while waiting for Wi-Fi TCP ACKs
+            if (systemOn && (millis() - lastLedMs >= 25)) {
+                lastLedMs = millis();
+                LEDManager::update();
+            }
+            delay(5);
+        } else {
+            Serial.printf("[WebManager] Send aborted at %u/%u bytes (errno=%d)\n",
+                          (unsigned)offset, (unsigned)totalLen, errno);
             break;
         }
-        offset += written;
-        delay(1);
     }
 }
 
@@ -103,8 +125,18 @@ void init() {
         Serial.println("[WebManager] Failed to create status queue!");
     }
 
-    // 1. Serve gzipped Web UI in small TCP chunks for fast, reliable Wi-Fi delivery
+    // Collect If-None-Match header for ETag caching of the gzipped Web UI
+    const char* headerKeys[] = { "If-None-Match" };
+    server.collectHeaders(headerKeys, 1);
+
+    // 1. Serve gzipped Web UI in non-blocking chunks with ETag support
     server.on("/", HTTP_GET, []() {
+        if (server.hasHeader("If-None-Match") && server.header("If-None-Match") == UI_ETAG) {
+            server.sendHeader("ETag", UI_ETAG);
+            server.sendHeader("Cache-Control", "no-cache");
+            server.send(304, "text/html", "");
+            return;
+        }
         sendChunkedBytes(200, "text/html", INDEX_HTML_GZ, INDEX_HTML_GZ_LEN, true);
     });
 
@@ -122,6 +154,7 @@ void init() {
         }
 
         doc["drawingMode"] = isDrawing;
+        doc["animatedMode"] = LEDManager::isAnimatedMode();
         doc["activeSlot"] = DrawingManager::getActiveSlot();
         doc["mode"] = (int)LEDManager::getActiveMode();
         doc["modeName"] = isDrawing ? drawName : LEDManager::getModeName(LEDManager::getActiveMode());
@@ -129,7 +162,7 @@ void init() {
         doc["gain"] = AudioProcessor::getGain();
         doc["autoCycle"] = LEDManager::getAutoCycle();
         doc["on"] = systemOn;
-        doc["volume"] = AudioProcessor::getVolumeEnvelope();
+        doc["volume"] = AudioProcessor::getLiveVolumeEnvelope();
 
         JsonArray modes = doc.createNestedArray("modes");
         JsonArray modeFullColors = doc.createNestedArray("modeFullColors");
@@ -167,6 +200,9 @@ void init() {
         }
         if (doc.containsKey("drawingMode")) {
             LEDManager::setDrawingMode((bool)doc["drawingMode"]);
+        }
+        if (doc.containsKey("animatedMode")) {
+            LEDManager::setAnimatedMode((bool)doc["animatedMode"]);
         }
         if (doc.containsKey("mode")) {
             int m = doc["mode"];
@@ -336,6 +372,7 @@ void pushStatusToRemote() {
 
     DynamicJsonDocument doc(512);
     doc["mode"] = (int)LEDManager::getActiveMode();
+    doc["animatedMode"] = LEDManager::isAnimatedMode();
     doc["brightness"] = LEDManager::getBrightness();
     doc["gain"] = AudioProcessor::getGain();
     doc["autoCycle"] = LEDManager::getAutoCycle();

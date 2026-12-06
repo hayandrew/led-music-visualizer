@@ -15,6 +15,7 @@ namespace SettingsManager {
         bool autoCycle = preferences.getBool("autocycle", false);
         float gain = preferences.getFloat("gain", 0.7f);
         bool drawingMode = preferences.getBool("draw_mode", false);
+        bool animatedMode = preferences.getBool("anim_mode", false);
 
         uint8_t savedFullColor[MODE_COUNT];
         uint8_t savedHue[MODE_COUNT];
@@ -33,8 +34,8 @@ namespace SettingsManager {
 
         preferences.end();
 
-        Serial.printf("[Settings] Loaded settings: Mode=%d, Brightness=%d, AutoCycle=%d, Gain=%.2f\n",
-                      mode, brightness, autoCycle, gain);
+        Serial.printf("[Settings] Loaded settings: Mode=%d, Brightness=%d, AutoCycle=%d, Gain=%.2f, Animated=%d, Drawing=%d\n",
+                      mode, brightness, autoCycle, gain, animatedMode, drawingMode);
 
         // Apply loaded values but do NOT save them back to flash during loading
         LEDManager::setMode((VisualizerMode)mode, false);
@@ -46,8 +47,9 @@ namespace SettingsManager {
             LEDManager::setModeHue((VisualizerMode)i, savedHue[i], false);
         }
 
-        // Load saved Lite-Brite drawings and apply drawing mode if active
+        // Load saved Lite-Brite drawings and apply animated/drawing mode if active
         DrawingManager::init();
+        LEDManager::setAnimatedMode(animatedMode, false);
         LEDManager::setDrawingMode(drawingMode, false);
     }
 
@@ -97,5 +99,12 @@ namespace SettingsManager {
         preferences.putBool("draw_mode", enabled);
         preferences.end();
         Serial.printf("[Settings] Drawing mode saved: %s\n", enabled ? "ON" : "OFF");
+    }
+
+    void saveAnimatedMode(bool enabled) {
+        preferences.begin("led-viz", false);
+        preferences.putBool("anim_mode", enabled);
+        preferences.end();
+        Serial.printf("[Settings] Animated mode saved: %s\n", enabled ? "ON" : "OFF");
     }
 }

@@ -3,6 +3,7 @@
 #include "visualizers.h"
 #include "settings_manager.h"
 #include "drawing_manager.h"
+#include "audio_processor.h"
 #include <FastLED.h>
 #include <WiFi.h>
 
@@ -10,6 +11,7 @@ CRGB leds[NUM_LEDS];
 static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
 static bool autoCycleEnabled = false;
 static bool drawingModeEnabled = false;
+static bool animatedModeEnabled = false;
 static bool modeFullColor[MODE_COUNT];
 static uint8_t modeHue[MODE_COUNT];
 static bool colorConfigInitialized = false;
@@ -60,6 +62,9 @@ void update() {
     if (drawingModeEnabled) {
         DrawingManager::draw();
     } else {
+        if (animatedModeEnabled) {
+            AudioProcessor::updateAnimated();
+        }
         // Choose rendering function based on active mode
         switch (currentMode) {
             case MODE_WHITE_WAVEFORM:
@@ -229,12 +234,42 @@ bool isDrawingMode() {
 }
 
 void setDrawingMode(bool enabled, bool saveToPrefs) {
+    if (enabled && animatedModeEnabled) {
+        animatedModeEnabled = false;
+        AudioProcessor::setAnimatedMode(false);
+        if (saveToPrefs) {
+            SettingsManager::saveAnimatedMode(false);
+        }
+    }
     if (drawingModeEnabled != enabled) {
         drawingModeEnabled = enabled;
         FastLED.clear();
         Serial.printf("[LED] Drawing mode: %s\n", enabled ? "ON" : "OFF");
         if (saveToPrefs) {
             SettingsManager::saveDrawingMode(enabled);
+        }
+    }
+}
+
+bool isAnimatedMode() {
+    return animatedModeEnabled;
+}
+
+void setAnimatedMode(bool enabled, bool saveToPrefs) {
+    if (enabled && drawingModeEnabled) {
+        drawingModeEnabled = false;
+        FastLED.clear();
+        Serial.println("[LED] Drawing mode: OFF");
+        if (saveToPrefs) {
+            SettingsManager::saveDrawingMode(false);
+        }
+    }
+    if (animatedModeEnabled != enabled) {
+        animatedModeEnabled = enabled;
+        AudioProcessor::setAnimatedMode(enabled);
+        Serial.printf("[LED] Animated mode: %s\n", enabled ? "ON" : "OFF");
+        if (saveToPrefs) {
+            SettingsManager::saveAnimatedMode(enabled);
         }
     }
 }

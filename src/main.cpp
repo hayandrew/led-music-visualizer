@@ -112,6 +112,7 @@ void setup() {
   #if defined(WIFI_SSID) && defined(WIFI_PASS)
     Serial.printf("[WiFi] Connecting to SSID: %s...\n", WIFI_SSID);
     WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.setTxPower(WIFI_POWER_8_5dBm); // Prevents ESP32-C3 antenna reflection / TX packet loss
   #else
     #error "WIFI_SSID and WIFI_PASS must be defined in .env!"
   #endif
@@ -139,6 +140,7 @@ void setup() {
     Serial.println("\n[WiFi] Connected successfully!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
     esp_wifi_set_ps(WIFI_PS_NONE); // Low-latency Wi-Fi for responsive Web UI and reliable OTA while awake
     initTimeSync();
     FastLED.clear();
@@ -270,8 +272,8 @@ void loop() {
       return;
   }
 
-  // 1. Run FFT calculation if background I2S buffer is filled
-  if (AudioProcessor::isNewBufferReady()) {
+  // 1. Run FFT calculation if background I2S buffer is filled (only in Sound Reactive mode)
+  if (!LEDManager::isAnimatedMode() && !LEDManager::isDrawingMode() && AudioProcessor::isNewBufferReady()) {
     AudioProcessor::runFFT();
     AudioProcessor::clearNewBufferFlag();
   }
@@ -311,10 +313,11 @@ void loop() {
   static unsigned long lastPrint = 0;
   if (millis() - lastPrint >= 500) {
     lastPrint = millis();
-    Serial.printf("[Audio] Peak: %.2f | Env: %.2f | Active Mode: %s\n", 
+    Serial.printf("[Audio] Peak: %.2f | Env: %.2f | Active Mode: %s%s\n", 
                   AudioProcessor::getPeakAmplitude(), 
                   AudioProcessor::getVolumeEnvelope(),
-                  LEDManager::getModeName(LEDManager::getActiveMode()));
+                  LEDManager::getModeName(LEDManager::getActiveMode()),
+                  LEDManager::isAnimatedMode() ? " (Animated)" : "");
   }
 
   // Yield to keep the Wi-Fi/IP stack healthy

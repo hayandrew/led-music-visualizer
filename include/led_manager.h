@@ -65,6 +65,10 @@ namespace LEDManager {
     // Drawing (Lite-Brite) mode toggle
     bool isDrawingMode();
     void setDrawingMode(bool enabled, bool saveToPrefs = true);
+
+    // Animated (sound-ignoring) mode toggle
+    bool isAnimatedMode();
+    void setAnimatedMode(bool enabled, bool saveToPrefs = true);
 }
 
 #endif // LED_MANAGER_H

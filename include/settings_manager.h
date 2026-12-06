@@ -15,6 +15,7 @@ namespace SettingsManager {
     void saveGain(float gain);
     void saveModeColorConfig(const bool* fullColor, const uint8_t* hue, uint8_t count);
     void saveDrawingMode(bool enabled);
+    void saveAnimatedMode(bool enabled);
 }
 
 #endif // SETTINGS_MANAGER_H
