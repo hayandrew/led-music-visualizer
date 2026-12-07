@@ -52,7 +52,7 @@ namespace SettingsManager {
             LEDManager::setModeHue((VisualizerMode)i, savedHue[i], false);
         }
 
-        // Load saved Lite-Brite drawings and apply animated/drawing mode if active
+        // Load saved drawings and apply animated/drawing mode if active
         DrawingManager::init();
         LEDManager::setAnimatedMode(animatedMode, false);
         LEDManager::setDrawingMode(drawingMode, false);

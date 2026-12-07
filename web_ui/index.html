@@ -125,24 +125,27 @@
             position: sticky;
             top: 16px;
             z-index: 1000;
-            display: flex;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            grid-template-areas: "brand mode metrics power";
             align-items: center;
             background: rgba(11, 15, 25, 0.84);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--card-border);
             border-radius: 20px;
-            padding: 14px 22px;
+            padding: 14px 20px;
             box-shadow: var(--card-shadow);
-            gap: 18px;
+            gap: 12px 14px;
         }
 
         .header-left {
+            grid-area: brand;
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            min-width: 150px;
+            align-items: flex-start;
+            gap: 3px;
+            min-width: 0;
         }
 
         .header-brand-row {
@@ -209,11 +212,13 @@
         }
 
         .power-btn {
+            grid-area: power;
+            justify-self: end;
             background: rgba(239, 68, 68, 0.15);
             border: 1px solid rgba(239, 68, 68, 0.3);
             color: #ef4444;
-            width: 32px;
-            height: 32px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -222,6 +227,7 @@
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
             padding: 0;
+            flex-shrink: 0;
         }
 
         .power-btn:hover {
@@ -247,17 +253,62 @@
             box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
         }
 
-        .header-right {
-            flex: 1;
-            max-width: 440px;
+        .header-mode-nav {
+            grid-area: mode;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            min-width: 0;
+            max-width: 280px;
+            width: 100%;
+            justify-self: end;
+            background: rgba(0, 0, 0, 0.22);
+            padding: 5px 6px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .header-metrics {
+            grid-area: metrics;
             display: grid;
-            grid-template-columns: 1.6fr 1fr 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: center;
             gap: 4px 8px;
             background: rgba(0, 0, 0, 0.22);
-            padding: 6px 10px;
+            padding: 5px 8px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.04);
             min-width: 0;
+        }
+
+        .mode-step-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 32px;
+            padding: 0;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+        }
+
+        .mode-step-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+        }
+
+        .mode-step-btn:active {
+            transform: scale(0.92);
+        }
+
+        .mode-step-btn:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 1px;
         }
 
         .status-item {
@@ -273,6 +324,13 @@
             font-family: inherit;
             cursor: pointer;
             transition: background 0.18s ease;
+        }
+
+        .status-item-mode {
+            flex: 1;
+            text-align: center;
+            align-items: center;
+            padding: 5px 6px;
         }
 
         .status-item:hover {
@@ -300,6 +358,7 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            max-width: 100%;
         }
 
         @keyframes settingPulse {
@@ -318,7 +377,8 @@
             transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        body.system-off .header-right {
+        body.system-off .header-mode-nav,
+        body.system-off .header-metrics {
             opacity: 0.3;
             pointer-events: none;
             transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -419,12 +479,12 @@
             background: linear-gradient(90deg, var(--accent-secondary), var(--tile-accent));
         }
 
-        .tile-sound-reactive {
+        .tile-visualizers {
             --tile-accent: #06b6d4;
             --tile-accent-rgb: 6, 182, 212;
         }
 
-        .tile-animated {
+        .tile-clock {
             --tile-accent: #8b5cf6;
             --tile-accent-rgb: 139, 92, 246;
         }
@@ -894,6 +954,7 @@
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
             gap: 14px;
+            align-items: start;
         }
 
         .mode-card {
@@ -973,10 +1034,14 @@
         .mode-color-controls {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
             padding-top: 10px;
             border-top: 1px solid rgba(255, 255, 255, 0.06);
             cursor: default;
+        }
+
+        .mode-card:not(.active) .mode-color-controls {
+            display: none;
         }
 
         .color-toggle-row {
@@ -1089,7 +1154,14 @@
             cursor: pointer;
         }
 
-        /* --- Lite-Brite Drawing Workspace --- */
+        /* --- Clock Page Stack --- */
+        .clock-page-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        /* --- Drawing Workspace --- */
         .drawing-workspace {
             display: grid;
             grid-template-columns: minmax(260px, 390px) minmax(240px, 1fr);
@@ -1097,7 +1169,7 @@
             align-items: start;
         }
 
-        .litebrite-frame {
+        .drawing-frame {
             background: #060911;
             border: 1px solid rgba(255, 255, 255, 0.09);
             border-radius: 16px;
@@ -1105,7 +1177,7 @@
             box-shadow: inset 0 4px 24px rgba(0, 0, 0, 0.85), 0 8px 24px rgba(0, 0, 0, 0.35);
         }
 
-        .litebrite-grid {
+        .drawing-grid {
             display: grid;
             grid-template-columns: repeat(15, 1fr);
             gap: 5px;
@@ -1326,23 +1398,45 @@
 
             .sticky-header {
                 top: 10px;
-                flex-direction: column;
-                align-items: stretch;
-                padding: 12px 15px;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    "brand mode mode"
+                    "metrics metrics power";
+                align-items: center;
+                padding: 12px 14px;
                 gap: 10px;
                 border-radius: 16px;
             }
 
             .header-left {
-                flex-direction: row;
-                justify-content: space-between;
-                align-items: center;
-                min-width: unset;
+                gap: 2px;
             }
 
-            .header-right {
+            .brand-btn .title {
+                font-size: 1.15rem;
+            }
+
+            .status-badge {
+                font-size: 0.7rem;
+            }
+
+            .header-mode-nav {
                 max-width: none;
-                padding: 8px 12px;
+                padding: 4px 4px;
+            }
+
+            .header-metrics {
+                padding: 4px 8px;
+                gap: 4px 8px;
+            }
+
+            .mode-step-btn {
+                width: 26px;
+                height: 30px;
+            }
+
+            .status-item {
+                padding: 4px 6px;
             }
 
             .home-tiles {
@@ -1370,28 +1464,32 @@
     <div class="app-shell">
         <header class="sticky-header">
             <div class="header-left">
-                <div class="header-brand-row">
-                    <button type="button" class="brand-btn" onclick="navigateTo('home')" aria-label="Aurora Home">
-                        <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
-                        <span class="title">AURORA</span>
-                    </button>
-                    <button type="button" id="power-button" class="power-btn" onclick="togglePowerState()" title="Toggle Power" aria-label="Toggle Power">
-                        <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>
-                        </svg>
-                    </button>
-                </div>
                 <div class="status-badge">
                     <span class="status-dot" id="status-dot"></span>
                     <span id="status-text">Connected</span>
                 </div>
+                <div class="header-brand-row">
+                    <button type="button" class="brand-btn" onclick="navigateTo('home')" aria-label="Aurora Home">
+                        <svg style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
+                        <span class="title">AURORA</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="header-right">
-                <button type="button" class="status-item" onclick="openCurrentModePage()" title="Open active mode">
+            <div class="header-mode-nav">
+                <button type="button" class="mode-step-btn" id="mode-prev-btn" onclick="stepVisualizer(-1)" aria-label="Previous visualizer" title="Previous visualizer">
+                    <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <button type="button" class="status-item status-item-mode" onclick="openCurrentModePage()" title="Open active mode">
                     <span class="label" id="info-mode-label">Sound Reactive</span>
                     <span id="info-mode" class="val">Starfield</span>
                 </button>
+                <button type="button" class="mode-step-btn" id="mode-next-btn" onclick="stepVisualizer(1)" aria-label="Next visualizer" title="Next visualizer">
+                    <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
+            </div>
+
+            <div class="header-metrics">
                 <button type="button" class="status-item" onclick="openSettingControl('brightness-container', 'brightness')" title="Adjust Brightness">
                     <span class="label">Brightness</span>
                     <span id="info-brightness" class="val">20%</span>
@@ -1401,6 +1499,12 @@
                     <span id="info-gain" class="val">0.7x</span>
                 </button>
             </div>
+
+            <button type="button" id="power-button" class="power-btn" onclick="togglePowerState()" title="Toggle Power" aria-label="Toggle Power">
+                <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>
+                </svg>
+            </button>
         </header>
 
         <main class="page-viewport">
@@ -1412,7 +1516,7 @@
                     </button>
                     <div class="page-title-group">
                         <span class="page-title-icon" id="page-title-icon" aria-hidden="true"></span>
-                        <h1 class="page-title" id="page-title" tabindex="-1">Sound Reactive</h1>
+                        <h1 class="page-title" id="page-title" tabindex="-1">Visualizers</h1>
                     </div>
                 </div>
                 <span class="page-mode-pill" id="page-mode-pill" hidden>
@@ -1425,7 +1529,7 @@
             <section id="page-home" aria-labelledby="home-heading">
                 <h1 id="home-heading" class="home-heading-sr" tabindex="-1">Aurora Control Center Home</h1>
                 <div class="home-tiles">
-                    <button type="button" class="home-tile tile-sound-reactive" id="tile-sound-reactive" onclick="openModePage('sound-reactive')">
+                    <button type="button" class="home-tile tile-visualizers" id="tile-visualizers" onclick="navigateTo('visualizers')">
                         <div class="tile-top">
                             <span class="tile-icon" aria-hidden="true">
                                 <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>
@@ -1434,26 +1538,26 @@
                         </div>
                         <div class="tile-body">
                             <div class="tile-title-row">
-                                <span class="tile-title">Sound Reactive</span>
+                                <span class="tile-title">Visualizers</span>
                                 <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                             </div>
-                            <span class="tile-desc">Live microphone-driven visualizers reacting to music and ambient sound.</span>
+                            <span class="tile-desc">Sound-reactive and animated LED visualizers with custom hue controls.</span>
                         </div>
                     </button>
 
-                    <button type="button" class="home-tile tile-animated" id="tile-animated" onclick="openModePage('animated')">
+                    <button type="button" class="home-tile tile-clock" id="tile-clock" onclick="navigateTo('clock')">
                         <div class="tile-top">
                             <span class="tile-icon" aria-hidden="true">
-                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                                <svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                             </span>
                             <span class="tile-badge"><span class="tile-badge-dot"></span>Active</span>
                         </div>
                         <div class="tile-body">
                             <div class="tile-title-row">
-                                <span class="tile-title">Animated</span>
+                                <span class="tile-title">Clock</span>
                                 <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                             </div>
-                            <span class="tile-desc">Smooth continuous visualizer animations that ignore microphone input.</span>
+                            <span class="tile-desc">Digital clock displays with 12H/24H format and timezone controls.</span>
                         </div>
                     </button>
 
@@ -1469,7 +1573,7 @@
                                 <span class="tile-title">Drawing</span>
                                 <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                             </div>
-                            <span class="tile-desc">Paint custom Lite-Brite pixel art directly on the 15&times;17 LED matrix.</span>
+                            <span class="tile-desc">Paint custom pixel art directly on the 15&times;17 LED matrix.</span>
                         </div>
                     </button>
 
@@ -1490,25 +1594,50 @@
                 </div>
             </section>
 
-            <!-- PAGE: SOUND REACTIVE -->
-            <section class="card" id="page-sound-reactive" aria-label="Sound Reactive visualizers" hidden>
-                <div class="modes-grid" id="modes-container-sr">
-                    <!-- Sound Reactive modes dynamically injected -->
+            <!-- PAGE: VISUALIZERS -->
+            <section class="card" id="page-visualizers" aria-label="Visualizers" hidden>
+                <div class="modes-grid" id="modes-container">
+                    <!-- Visualizers dynamically injected -->
                 </div>
             </section>
 
-            <!-- PAGE: ANIMATED -->
-            <section class="card" id="page-animated" aria-label="Animated visualizers" hidden>
-                <div class="modes-grid" id="modes-container-anim">
-                    <!-- Animated modes dynamically injected -->
+            <!-- PAGE: CLOCK -->
+            <section class="clock-page-stack" id="page-clock" aria-label="Clock" hidden>
+                <div class="card">
+                    <div class="modes-grid" id="clock-modes-container">
+                        <!-- Clock tiles dynamically injected -->
+                    </div>
+                </div>
+
+                <div class="card controls-section">
+                    <div class="switch-container" id="clock-format-container">
+                        <div>
+                            <span class="switch-title">Clock Time Format</span>
+                            <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">12-hour (01&ndash;12) or 24-hour (00&ndash;23)</span>
+                        </div>
+                        <div class="segmented-toggle" role="radiogroup" aria-label="Clock Time Format" onkeydown="onClockFormatKeydown(event)">
+                            <button type="button" role="radio" id="clock-fmt-12h" class="segmented-option active" aria-checked="true" tabindex="0" onclick="setClock24Hour(false)">12H</button>
+                            <button type="button" role="radio" id="clock-fmt-24h" class="segmented-option" aria-checked="false" tabindex="-1" onclick="setClock24Hour(true)">24H</button>
+                        </div>
+                    </div>
+
+                    <div class="control-row" id="timezone-container">
+                        <div class="control-label">
+                            <label for="timezone-select">Timezone</label>
+                            <span id="tz-subtitle" style="font-size: 0.78rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--accent-secondary);">Detecting...</span>
+                        </div>
+                        <select id="timezone-select" class="tz-select" onchange="onTimezoneChange(this.value)">
+                            <option value="auto">Detect from browser</option>
+                        </select>
+                    </div>
                 </div>
             </section>
 
             <!-- PAGE: DRAWING -->
-            <section class="card" id="page-drawing" aria-label="Lite-Brite drawing canvas" hidden>
+            <section class="card" id="page-drawing" aria-label="Drawing canvas" hidden>
                 <div class="drawing-workspace">
-                    <div class="litebrite-frame">
-                        <div class="litebrite-grid" id="litebrite-grid" aria-label="15 by 17 Lite-Brite LED canvas"></div>
+                    <div class="drawing-frame">
+                        <div class="drawing-grid" id="drawing-grid" aria-label="15 by 17 LED drawing canvas"></div>
                     </div>
 
                     <div class="drawing-sidebar">
@@ -1594,27 +1723,6 @@
                         <span class="slider"></span>
                     </label>
                 </div>
-
-                <div class="switch-container" id="clock-format-container">
-                    <div>
-                        <span class="switch-title">Clock Time Format</span>
-                        <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">12-hour (01&ndash;12) or 24-hour (00&ndash;23)</span>
-                    </div>
-                    <div class="segmented-toggle" role="radiogroup" aria-label="Clock Time Format" onkeydown="onClockFormatKeydown(event)">
-                        <button type="button" role="radio" id="clock-fmt-12h" class="segmented-option active" aria-checked="true" tabindex="0" onclick="setClock24Hour(false)">12H</button>
-                        <button type="button" role="radio" id="clock-fmt-24h" class="segmented-option" aria-checked="false" tabindex="-1" onclick="setClock24Hour(true)">24H</button>
-                    </div>
-                </div>
-
-                <div class="control-row" id="timezone-container">
-                    <div class="control-label">
-                        <label for="timezone-select">Timezone</label>
-                        <span id="tz-subtitle" style="font-size: 0.78rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--accent-secondary);">Detecting...</span>
-                    </div>
-                    <select id="timezone-select" class="tz-select" onchange="onTimezoneChange(this.value)">
-                        <option value="auto">Detect from browser</option>
-                    </select>
-                </div>
             </section>
         </main>
 
@@ -1630,19 +1738,19 @@
         const MATRIX_H = 17;
         const NUM_SLOTS = 5;
 
-        const PAGES = ['home', 'sound-reactive', 'animated', 'drawing', 'settings'];
+        const PAGES = ['home', 'visualizers', 'clock', 'drawing', 'settings'];
         const PAGE_META = {
             'home': {
                 title: 'Home',
                 icon: ''
             },
-            'sound-reactive': {
-                title: 'Sound Reactive',
+            'visualizers': {
+                title: 'Visualizers',
                 icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M22 8v8M7 8v8M2 10v4"/></svg>'
             },
-            'animated': {
-                title: 'Animated',
-                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>'
+            'clock': {
+                title: 'Clock',
+                icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
             },
             'drawing': {
                 title: 'Drawing',
@@ -1653,10 +1761,24 @@
                 icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>'
             }
         };
+        const MODE_LABELS = {
+            'sound-reactive': 'Sound Reactive',
+            'animated': 'Animated',
+            'drawing': 'Drawing'
+        };
 
         let modesList = [];
-        let activeMode = 0;
+        let clockModeIndices = [9, 13];
+        let activeMode = 12;
         let activeDisplayMode = 'sound-reactive'; // 'sound-reactive' | 'animated' | 'drawing'
+
+        function isClockMode(idx) {
+            return clockModeIndices.includes(idx);
+        }
+
+        function isClockActive() {
+            return activeDisplayMode !== 'drawing' && isClockMode(activeMode);
+        }
         let currentPage = 'home';
         let lastDisplayModeInteraction = 0;
         let drawingInitialized = false;
@@ -1676,6 +1798,7 @@
         // --- Page Navigation & Directional View Transitions ---
         function parsePageFromHash() {
             const cleaned = window.location.hash.replace(/^#\/?/, '').trim();
+            if (cleaned === 'sound-reactive' || cleaned === 'animated') return 'visualizers';
             return PAGES.includes(cleaned) ? cleaned : 'home';
         }
 
@@ -1691,7 +1814,7 @@
             if (topbar) topbar.hidden = isHome;
 
             if (!isHome) {
-                const meta = PAGE_META[page] || PAGE_META['sound-reactive'];
+                const meta = PAGE_META[page] || PAGE_META['visualizers'];
                 const titleEl = document.getElementById('page-title');
                 const iconEl = document.getElementById('page-title-icon');
                 if (titleEl) titleEl.innerText = meta.title;
@@ -1789,16 +1912,61 @@
             el.classList.add('jump-highlight');
         }
 
+        function getVisualizerOrder() {
+            const order = [];
+            for (let idx = modesList.length - 1; idx >= 0; idx--) {
+                if (!isClockMode(idx)) order.push(idx);
+            }
+            return order;
+        }
+
+        function scrollToVisualizerCard(modeIdx) {
+            requestAnimationFrame(() => {
+                const card = document.querySelector(`#modes-container .mode-card[data-mode="${modeIdx}"]`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    flashJumpHighlight(card);
+                }
+            });
+        }
+
+        function stepVisualizer(delta) {
+            const order = getVisualizerOrder();
+            if (order.length === 0) return;
+
+            let nextIdx;
+            const curPos = (activeDisplayMode !== 'drawing' && !isClockActive())
+                ? order.indexOf(activeMode)
+                : -1;
+
+            if (curPos === -1) {
+                nextIdx = delta >= 0 ? order[0] : order[order.length - 1];
+            } else {
+                const nextPos = (curPos + delta + order.length) % order.length;
+                nextIdx = order[nextPos];
+            }
+
+            setMode(nextIdx);
+            if (currentPage === 'visualizers') {
+                scrollToVisualizerCard(nextIdx);
+            }
+        }
+
         function openCurrentModePage() {
-            const targetPage = activeDisplayMode || 'sound-reactive';
+            const targetPage = (activeDisplayMode === 'drawing')
+                ? 'drawing'
+                : (isClockActive() ? 'clock' : 'visualizers');
             const scrollToActiveCard = () => {
-                if (targetPage === 'sound-reactive' || targetPage === 'animated') {
-                    const containerId = targetPage === 'animated' ? 'modes-container-anim' : 'modes-container-sr';
-                    const card = document.querySelector(`#${containerId} .mode-card[data-mode="${activeMode}"]`);
-                    if (card) {
-                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        flashJumpHighlight(card);
-                    }
+                if (targetPage === 'visualizers') {
+                    scrollToVisualizerCard(activeMode);
+                } else if (targetPage === 'clock') {
+                    requestAnimationFrame(() => {
+                        const card = document.querySelector(`#clock-modes-container .mode-card[data-mode="${activeMode}"]`);
+                        if (card) {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            flashJumpHighlight(card);
+                        }
+                    });
                 }
             };
             navigateTo(targetPage, { focus: false, onComplete: scrollToActiveCard });
@@ -1821,14 +1989,18 @@
 
         function openModePage(modePage) {
             lastDisplayModeInteraction = Date.now();
-            activeDisplayMode = modePage;
-            navigateTo(modePage);
-
             const isDrawing = (modePage === 'drawing');
-            const isAnimated = (modePage === 'animated');
-            postSettings({ drawingMode: isDrawing, animatedMode: isAnimated });
             if (isDrawing) {
+                activeDisplayMode = 'drawing';
+                navigateTo('drawing');
+                postSettings({ drawingMode: true, animatedMode: false });
                 loadDrawingState();
+            } else {
+                if (activeDisplayMode === 'drawing') {
+                    activeDisplayMode = 'sound-reactive';
+                }
+                navigateTo('visualizers');
+                postSettings({ drawingMode: false });
             }
         }
 
@@ -1845,26 +2017,36 @@
         });
 
         function syncDisplayModeIndicators() {
+            const isDrawing = (activeDisplayMode === 'drawing');
+            const isAnimated = (activeDisplayMode === 'animated');
+            const clockOn = isClockActive();
+            const vizOn = !isDrawing && !clockOn;
+
             const modeLabel = document.getElementById('info-mode-label');
             if (modeLabel) {
-                const meta = PAGE_META[activeDisplayMode] || PAGE_META['sound-reactive'];
-                modeLabel.innerText = meta.title;
+                modeLabel.innerText = clockOn ? 'Mode' : (MODE_LABELS[activeDisplayMode] || 'Sound Reactive');
             }
 
-            ['sound-reactive', 'animated', 'drawing'].forEach((m) => {
-                const tile = document.getElementById(`tile-${m}`);
-                if (tile) tile.classList.toggle('active-mode', activeDisplayMode === m);
-            });
+            const vizTile = document.getElementById('tile-visualizers');
+            if (vizTile) vizTile.classList.toggle('active-mode', vizOn);
+
+            const clockTile = document.getElementById('tile-clock');
+            if (clockTile) clockTile.classList.toggle('active-mode', clockOn);
+
+            const drawTile = document.getElementById('tile-drawing');
+            if (drawTile) drawTile.classList.toggle('active-mode', isDrawing);
 
             const pill = document.getElementById('page-mode-pill');
             if (pill) {
-                const isModePage = (currentPage === 'sound-reactive' || currentPage === 'animated' || currentPage === 'drawing');
-                pill.hidden = !(isModePage && currentPage === activeDisplayMode);
+                const showPill = (currentPage === 'visualizers' && vizOn) ||
+                                 (currentPage === 'clock' && clockOn) ||
+                                 (currentPage === 'drawing' && isDrawing);
+                pill.hidden = !showPill;
             }
 
             const inputHint = document.getElementById('input-level-hint');
             if (inputHint) {
-                inputHint.hidden = (activeDisplayMode !== 'animated');
+                inputHint.hidden = !isAnimated;
             }
 
             syncActiveModeCards();
@@ -1946,7 +2128,7 @@
             if (requestTime > lastModeInteraction) {
                 activeMode = data.mode;
                 document.getElementById('info-mode').innerText = data.modeName;
-                syncActiveModeCards();
+                syncDisplayModeIndicators();
             }
 
             if (!isDraggingBrightness && (requestTime > lastBrightnessInteraction)) {
@@ -1984,7 +2166,12 @@
 
             if (modesList.length === 0 && data.modes) {
                 modesList = data.modes;
+                const foundClocks = data.modes
+                    .map((name, i) => (/clock/i.test(name) ? i : -1))
+                    .filter((i) => i !== -1);
+                if (foundClocks.length > 0) clockModeIndices = foundClocks;
                 buildModeCards(data.modes, data.modeFullColors, data.modeHues);
+                syncDisplayModeIndicators();
             } else if (data.modeFullColors && data.modeHues) {
                 syncModeColorControls(data.modeFullColors, data.modeHues, requestTime);
             }
@@ -2004,39 +2191,25 @@
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4.4 0 7-3 7-7 0-3.5-2.2-6.5-4.5-8.5-.3 1.8-1.4 3-2.5 3.5.4-3-.5-6-2.5-8C9 5 7 7.5 6 10.5c-.7 1.7-1 3-1 4.5 0 4 2.6 7 7 7z"/><path d="M12 22c-1.7 0-3-1.3-3-3 0-1.5 1-2.8 2-3.8 1 1 2 2.3 2 3.8 0 1.7-1.3 3-1 3z"/></svg>',
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="6" height="14" rx="3" fill="currentColor"/><rect x="14" y="5" width="6" height="14" rx="3" fill="currentColor"/></svg>',
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l1.6 4.4L18 8l-4.4 1.6L12 14l-1.6-4.4L6 8l4.4-1.6L12 2z"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>'
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l1.6 4.4L18 8l-4.4 1.6L12 14l-1.6-4.4L6 8l4.4-1.6L12 2z"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>',
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3.5 3.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>'
         ];
 
         const MODE_DESCS = [
-            'White oscilloscope-style audio waveform with peak amplitude centered.',
-            'Random, physics-simulated particle explosion triggered by sound peaks.',
+            'White oscilloscope-style waveform centered across the matrix.',
+            'Glowing physics-simulated particles rising and drifting upward.',
             'Flowing rainbow color wave traveling across the matrix.',
-            'Expanding concentric circular rings reacting to audio peak amplitude.',
-            'Slow moving, organic heat bubbles drifting upwards.',
-            'Matrix-inspired vertical code rain with audio-modulated speeds.',
-            '7-band vertical equalizer reacting to real-time frequency spectrum.',
-            'Pulsing concentric tunnels reacting to bass frequency ranges.',
-            'Classic 8-bit platformer character running along sound responsive terrain.',
+            'Expanding concentric circular rings pulsing across the matrix.',
+            'Slow moving, organic heat bubbles drifting upward.',
+            'Matrix-inspired vertical code rain falling across the display.',
+            '7-band vertical equalizer bars dancing across the matrix.',
+            'Pulsing concentric tunnels expanding from the center.',
+            'Classic 8-bit plumber running steadily across the matrix.',
             'Minimalist stacked square digital clock with hours on top and minutes below.',
-            'Cozy glowing hearth with crackling flames and rising embers that flare with sound.',
-            'Expressive rounded-rectangle eyes looking around, blinking, and perking up to sound.',
-            '3D deep-space starfield accelerating into warp speed with audio beats.'
-        ];
-
-        const ANIMATED_MODE_DESCS = [
-            'Flowing white oscilloscope-style sine wave sweeping smoothly across the matrix.',
-            'Glowing firefly particles rising and drifting upward continuously.',
-            'Flowing rainbow color wave traveling smoothly across the matrix.',
-            'Expanding concentric circular rings pulsing rhythmically across the matrix.',
-            'Slow moving, organic heat bubbles drifting upward with a gentle glow.',
-            'Matrix-inspired vertical code rain falling with smoothly shifting speeds.',
-            '7-band vertical equalizer dancing smoothly with animated frequency waves.',
-            'Pulsing concentric tunnels expanding smoothly from the center.',
-            'Classic 8-bit platformer character running steadily across the matrix.',
-            'Minimalist stacked square digital clock with hours on top and minutes below.',
-            'Cozy wood-fire hearth with flickering golden flames and drifting embers.',
-            'Expressive rounded-rectangle eyes smoothly looking around and blinking.',
-            '3D deep-space starfield gliding smoothly through cosmic warp trails.'
+            'Cozy glowing hearth with flickering flames and rising embers.',
+            'Expressive rounded-rectangle eyes looking around and blinking.',
+            '3D deep-space starfield streaking smoothly toward you.',
+            'Classic circular analog clock face with smooth hour, minute, and sweeping second hands.'
         ];
 
         const FASTLED_STOPS = [
@@ -2072,23 +2245,20 @@
 
         let draggingHueMode = -1;
         const lastColorInteraction = {};
-        const COLOR_PREFIXES = ['sr', 'anim'];
 
         function updateCardColorVisuals(idx, fullColor, hue) {
-            const chooseHue = !fullColor;
+            const changeHue = !fullColor;
             const cssColor = fastledHueToCss(hue);
-            COLOR_PREFIXES.forEach((prefix) => {
-                const toggle = document.getElementById(`mode-fc-${prefix}-${idx}`);
-                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
-                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
-                if (!toggle || !row || !slider) return;
+            const toggle = document.getElementById(`mode-fc-${idx}`);
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            const slider = document.getElementById(`mode-hue-${idx}`);
+            if (!toggle || !row || !slider) return;
 
-                toggle.checked = chooseHue;
-                slider.value = hue;
-                slider.disabled = !chooseHue;
-                row.hidden = !chooseHue;
-                row.style.setProperty('--hue-color', cssColor);
-            });
+            toggle.checked = changeHue;
+            slider.value = hue;
+            slider.disabled = !changeHue;
+            row.hidden = !changeHue;
+            row.style.setProperty('--hue-color', cssColor);
         }
 
         function syncModeColorControls(fullColors, hues, requestTime) {
@@ -2101,24 +2271,27 @@
             }
         }
 
-        function onModeChooseHueChange(idx, chooseHue, prefix) {
-            const fullColor = !chooseHue;
+        function onModeChangeHueToggle(idx, changeHue) {
+            const fullColor = !changeHue;
             lastColorInteraction[idx] = Date.now();
-            const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
+            const slider = document.getElementById(`mode-hue-${idx}`);
             const hue = slider ? parseInt(slider.value, 10) : 160;
             updateCardColorVisuals(idx, fullColor, hue);
             postSettings({ colorMode: idx, fullColor });
         }
 
+        function onModeAnimatedChange(enabled) {
+            lastDisplayModeInteraction = Date.now();
+            activeDisplayMode = enabled ? 'animated' : 'sound-reactive';
+            syncDisplayModeIndicators();
+            postSettings({ animatedMode: enabled, drawingMode: false });
+        }
+
         function onModeHueInput(idx, value) {
             draggingHueMode = idx;
             const cssColor = fastledHueToCss(value);
-            COLOR_PREFIXES.forEach((prefix) => {
-                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
-                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
-                if (row) row.style.setProperty('--hue-color', cssColor);
-                if (slider && slider.value !== String(value)) slider.value = value;
-            });
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            if (row) row.style.setProperty('--hue-color', cssColor);
         }
 
         function onModeHueChange(idx, value) {
@@ -2126,75 +2299,90 @@
             lastColorInteraction[idx] = Date.now();
             const hue = parseInt(value, 10);
             const cssColor = fastledHueToCss(hue);
-            COLOR_PREFIXES.forEach((prefix) => {
-                const row = document.getElementById(`mode-hue-row-${prefix}-${idx}`);
-                const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
-                if (row) row.style.setProperty('--hue-color', cssColor);
-                if (slider) slider.value = hue;
-            });
+            const row = document.getElementById(`mode-hue-row-${idx}`);
+            if (row) row.style.setProperty('--hue-color', cssColor);
             postSettings({ colorMode: idx, hue });
         }
 
         function syncActiveModeCards() {
-            document.querySelectorAll('#modes-container-sr .mode-card').forEach((card) => {
+            const isAnimated = (activeDisplayMode === 'animated');
+            const isNotDrawing = (activeDisplayMode !== 'drawing');
+            document.querySelectorAll('#modes-container .mode-card, #clock-modes-container .mode-card').forEach((card) => {
                 const modeIdx = Number(card.dataset.mode);
-                card.classList.toggle('active', activeDisplayMode === 'sound-reactive' && modeIdx === activeMode);
-            });
-            document.querySelectorAll('#modes-container-anim .mode-card').forEach((card) => {
-                const modeIdx = Number(card.dataset.mode);
-                card.classList.toggle('active', activeDisplayMode === 'animated' && modeIdx === activeMode);
+                const selected = isNotDrawing && modeIdx === activeMode;
+                card.classList.toggle('active', selected);
+
+                const animToggle = document.getElementById(`mode-anim-${modeIdx}`);
+                if (animToggle) animToggle.checked = isAnimated;
             });
         }
 
-        function buildModeCardsForContainer(containerId, prefix, isAnimated, descs, modes, fullColors, hues) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-            container.innerHTML = '';
+        function createModeCardElement(idx, mode, isClockCard, isAnimated, isNotDrawing, fullColors, hues) {
+            const card = document.createElement('div');
+            const isCardActive = isNotDrawing && idx === activeMode;
+            card.className = `mode-card ${isCardActive ? 'active' : ''}`;
+            card.dataset.mode = String(idx);
+            card.onclick = () => setMode(idx);
 
-            for (let idx = modes.length - 1; idx >= 0; idx--) {
-                const mode = modes[idx];
-                const card = document.createElement('div');
-                const isCardActive = (isAnimated ? activeDisplayMode === 'animated' : activeDisplayMode === 'sound-reactive') && idx === activeMode;
-                card.className = `mode-card ${isCardActive ? 'active' : ''}`;
-                card.dataset.mode = String(idx);
-                card.onclick = () => setMode(idx, isAnimated);
-
-                const icon = MODE_ICONS[idx] || MODE_ICONS[0];
-                const desc = descs[idx] || 'Dynamic visual effects.';
-                const isFullColor = (fullColors[idx] !== undefined) ? fullColors[idx] : true;
-                const chooseHue = !isFullColor;
-                const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
-                const cssColor = fastledHueToCss(hue);
-
-                card.innerHTML = `
-                    <div class="mode-header">
-                        <div class="mode-icon">${icon}</div>
-                        <div>
-                            <div class="mode-name">${mode}</div>
-                            <div class="mode-desc">${desc}</div>
-                        </div>
-                    </div>
-                    <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+            const icon = MODE_ICONS[idx] || MODE_ICONS[0];
+            const desc = MODE_DESCS[idx] || 'Dynamic visual effects.';
+            const isFullColor = (fullColors[idx] !== undefined) ? fullColors[idx] : true;
+            const changeHue = !isFullColor;
+            const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
+            const cssColor = fastledHueToCss(hue);
+            const animRowHtml = isClockCard ? '' : `
                         <div class="color-toggle-row">
-                            <label class="color-toggle-label" for="mode-fc-${prefix}-${idx}">Choose Hue</label>
+                            <label class="color-toggle-label" for="mode-anim-${idx}">Animated</label>
                             <label class="switch switch-sm">
-                                <input type="checkbox" role="switch" id="mode-fc-${prefix}-${idx}" ${chooseHue ? 'checked' : ''} aria-label="Choose hue for ${mode}" onchange="onModeChooseHueChange(${idx}, this.checked, '${prefix}')">
+                                <input type="checkbox" role="switch" id="mode-anim-${idx}" ${isAnimated ? 'checked' : ''} aria-label="Animated mode for ${mode}" onchange="onModeAnimatedChange(this.checked)">
                                 <span class="slider"></span>
                             </label>
-                        </div>
-                        <div class="hue-slider-row" id="mode-hue-row-${prefix}-${idx}" style="--hue-color: ${cssColor}" ${chooseHue ? '' : 'hidden'}>
-                            <span class="hue-swatch" aria-hidden="true"></span>
-                            <input type="range" class="hue-slider" id="mode-hue-${prefix}-${idx}" min="0" max="255" value="${hue}" ${chooseHue ? '' : 'disabled'} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
-                        </div>
+                        </div>`;
+
+            card.innerHTML = `
+                <div class="mode-header">
+                    <div class="mode-icon">${icon}</div>
+                    <div>
+                        <div class="mode-name">${mode}</div>
+                        <div class="mode-desc">${desc}</div>
                     </div>
-                `;
-                container.appendChild(card);
-            }
+                </div>
+                <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">${animRowHtml}
+                    <div class="color-toggle-row">
+                        <label class="color-toggle-label" for="mode-fc-${idx}">Change Hue</label>
+                        <label class="switch switch-sm">
+                            <input type="checkbox" role="switch" id="mode-fc-${idx}" ${changeHue ? 'checked' : ''} aria-label="Change hue for ${mode}" onchange="onModeChangeHueToggle(${idx}, this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="hue-slider-row" id="mode-hue-row-${idx}" style="--hue-color: ${cssColor}" ${changeHue ? '' : 'hidden'}>
+                        <span class="hue-swatch" aria-hidden="true"></span>
+                        <input type="range" class="hue-slider" id="mode-hue-${idx}" min="0" max="255" value="${hue}" ${changeHue ? '' : 'disabled'} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
+                    </div>
+                </div>
+            `;
+            return card;
         }
 
         function buildModeCards(modes, fullColors = [], hues = []) {
-            buildModeCardsForContainer('modes-container-sr', 'sr', false, MODE_DESCS, modes, fullColors, hues);
-            buildModeCardsForContainer('modes-container-anim', 'anim', true, ANIMATED_MODE_DESCS, modes, fullColors, hues);
+            const vizContainer = document.getElementById('modes-container');
+            const clockContainer = document.getElementById('clock-modes-container');
+            if (vizContainer) vizContainer.innerHTML = '';
+            if (clockContainer) clockContainer.innerHTML = '';
+
+            const isAnimated = (activeDisplayMode === 'animated');
+            const isNotDrawing = (activeDisplayMode !== 'drawing');
+
+            for (let idx = modes.length - 1; idx >= 0; idx--) {
+                const mode = modes[idx];
+                const isClockCard = isClockMode(idx);
+                const card = createModeCardElement(idx, mode, isClockCard, isAnimated, isNotDrawing, fullColors, hues);
+                if (isClockCard) {
+                    if (clockContainer) clockContainer.appendChild(card);
+                } else if (vizContainer) {
+                    vizContainer.appendChild(card);
+                }
+            }
         }
 
         async function postSettings(settings) {
@@ -2217,19 +2405,21 @@
         let isSystemOn = true;
         let lastModeInteraction = 0;
 
-        function setMode(idx, isAnimated = false) {
+        function setMode(idx) {
             lastModeInteraction = Date.now();
             lastDisplayModeInteraction = Date.now();
             activeMode = idx;
-            activeDisplayMode = isAnimated ? 'animated' : 'sound-reactive';
+            if (activeDisplayMode === 'drawing') {
+                activeDisplayMode = 'sound-reactive';
+            }
             if (modesList[idx]) {
                 document.getElementById('info-mode').innerText = modesList[idx];
             }
             syncDisplayModeIndicators();
-            postSettings({ mode: idx, drawingMode: false, animatedMode: isAnimated });
+            postSettings({ mode: idx, drawingMode: false });
         }
 
-        // --- Lite-Brite Drawing Interface ---
+        // --- Drawing Interface ---
         const livePixels = new Uint8Array(MATRIX_W * MATRIX_H * 3);
         let drawTool = 'draw';
         let drawColorRgb = fastledHueToRgb(128);
@@ -2245,8 +2435,8 @@
         let autoSavePromise = null;
         let drawEditGeneration = 0;
 
-        function buildLiteBriteUI() {
-            const grid = document.getElementById('litebrite-grid');
+        function buildDrawingUI() {
+            const grid = document.getElementById('drawing-grid');
             if (!grid || grid.children.length > 0) return;
 
             for (let p = 0; p < MATRIX_W * MATRIX_H; p++) {
@@ -2315,7 +2505,7 @@
         }
 
         function updatePegVisual(idx) {
-            const grid = document.getElementById('litebrite-grid');
+            const grid = document.getElementById('drawing-grid');
             if (!grid || !grid.children[idx]) return;
             const peg = grid.children[idx];
             const r = livePixels[idx * 3];
@@ -2598,7 +2788,7 @@
         }
 
         async function loadDrawingState() {
-            buildLiteBriteUI();
+            buildDrawingUI();
             inFlightCommands++;
             try {
                 const res = await fetchWithTimeout('/api/drawing', {}, 4000);
@@ -2912,7 +3102,7 @@
         }
 
         // --- Init ---
-        buildLiteBriteUI();
+        buildDrawingUI();
         buildTimezoneSelect();
         navigateTo(parsePageFromHash(), { pushHash: false, animate: false, focus: false, force: true });
         fetchStatus();

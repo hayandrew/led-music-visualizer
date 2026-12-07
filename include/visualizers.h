@@ -26,5 +26,6 @@ void drawClock();
 void drawFireplace();
 void drawEyes();
 void drawStarfield();
+void drawAnalogClock();
 
 #endif // VISUALIZERS_H

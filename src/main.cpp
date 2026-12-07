@@ -290,7 +290,8 @@ void loop() {
     WebManager::pushStatusToRemote();
   }
 
-  if (!LEDManager::isDrawingMode() && LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
+  if (!LEDManager::isDrawingMode() && !LEDManager::isClockMode(LEDManager::getActiveMode()) &&
+      LEDManager::getAutoCycle() && (millis() - lastModeSwitch >= 10000)) {
     lastModeSwitch = millis();
     LEDManager::nextMode(false);
   }

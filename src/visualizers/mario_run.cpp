@@ -4,7 +4,7 @@
 #include "project_config.h"
 #include <FastLED.h>
 
-// 13. Super Mario Run (Mario sprite running in place, speed driven by audio)
+// 13. Plumber (8-bit plumber sprite running in place, speed driven by audio)
 // 0: Black/Transparent, 1: Red (Cap/Overalls), 2: Skin (Orange/Face), 3: Olive Green (Shirt/Hair/Shoes)
 struct SpriteFrame {
     uint8_t width;

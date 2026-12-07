@@ -17,6 +17,7 @@ enum VisualizerMode {
     MODE_FIREPLACE,
     MODE_EYES,
     MODE_STARFIELD,
+    MODE_ANALOG_CLOCK,
     // MODE_DIAGNOSTIC_HEART,
     // MODE_NOISE,
     // MODE_FIRE_PORTAL,
@@ -65,7 +66,7 @@ namespace LEDManager {
     bool isActiveFullColor();
     uint8_t getActiveHue();
 
-    // Drawing (Lite-Brite) mode toggle
+    // Drawing mode toggle
     bool isDrawingMode();
     void setDrawingMode(bool enabled, bool saveToPrefs = true);
 
@@ -74,6 +75,7 @@ namespace LEDManager {
     void setAnimatedMode(bool enabled, bool saveToPrefs = true);
 
     // Clock time format (false = 12H, true = 24H)
+    bool isClockMode(VisualizerMode mode);
     bool isClock24Hour();
     void setClock24Hour(bool enabled, bool saveToPrefs = true);
 

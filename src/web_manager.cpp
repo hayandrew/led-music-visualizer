@@ -261,7 +261,7 @@ void init() {
         pushStatusToRemote();
     });
 
-    // 4. Lite-Brite Drawing API Endpoints (compact sparse hex)
+    // 4. Drawing API Endpoints (compact sparse hex)
     server.on("/api/drawing", HTTP_GET, []() {
         String response;
         response.reserve(2048);

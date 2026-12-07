@@ -112,6 +112,9 @@ void update() {
             case MODE_STARFIELD:
                 drawStarfield();
                 break;
+            case MODE_ANALOG_CLOCK:
+                drawAnalogClock();
+                break;
             default:
                 FastLED.clear();
                 break;
@@ -144,9 +147,12 @@ void setMode(VisualizerMode mode, bool saveToPrefs) {
 }
 
 void nextMode(bool saveToPrefs) {
-    uint8_t next = (uint8_t)currentMode + 1;
-    if (next >= MODE_COUNT) {
-        next = 0;
+    uint8_t next = (uint8_t)currentMode;
+    for (uint8_t tries = 0; tries < MODE_COUNT; tries++) {
+        next = (next + 1) % MODE_COUNT;
+        if (!isClockMode((VisualizerMode)next)) {
+            break;
+        }
     }
     setMode((VisualizerMode)next, saveToPrefs);
 }
@@ -161,11 +167,12 @@ const char* getModeName(VisualizerMode mode) {
         case MODE_DIGITAL_RAIN:       return "Digital Rain";
         case MODE_SPECTRUM_LINEAR:    return "Linear Spectrum";
         case MODE_PULSING_TUNNEL:     return "Pulsing Tunnel";
-        case MODE_MARIO_RUN:          return "Super Mario Run";
-        case MODE_CLOCK:              return "Clock";
+        case MODE_MARIO_RUN:          return "Plumber";
+        case MODE_CLOCK:              return "Digital Clock";
         case MODE_FIREPLACE:          return "Fireplace";
         case MODE_EYES:               return "Eyes";
         case MODE_STARFIELD:          return "Starfield";
+        case MODE_ANALOG_CLOCK:       return "Analog Clock";
         // case MODE_DIAGNOSTIC_HEART:   return "Diagnostic Heart";
         // case MODE_NOISE:              return "Ambient Noise";
         // case MODE_FIRE_PORTAL:        return "Fire Portal";
@@ -290,6 +297,10 @@ void setAnimatedMode(bool enabled, bool saveToPrefs) {
             SettingsManager::saveAnimatedMode(enabled);
         }
     }
+}
+
+bool isClockMode(VisualizerMode mode) {
+    return mode == MODE_CLOCK || mode == MODE_ANALOG_CLOCK;
 }
 
 bool isClock24Hour() {

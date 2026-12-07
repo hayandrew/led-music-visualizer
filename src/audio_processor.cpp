@@ -374,7 +374,7 @@ void updateAnimated() {
         simFrequencyBands[i] = simFrequencyBands[i] * 0.35f + val * 0.65f;
     }
 
-    // Smooth volume envelope and transient-rich peak amplitude (drives ripples, rain, Mario)
+    // Smooth volume envelope and transient-rich peak amplitude (drives ripples, rain, Plumber)
     simVolumeEnvelope = 700.0f + 500.0f * (0.5f + 0.5f * sinf(t * 1.3f)) + beatImpulse * 900.0f;
     float basePeak = 900.0f + 350.0f * (0.5f + 0.5f * sinf(t * 1.6f));
     if (beatTriggered) {
