@@ -259,13 +259,6 @@ bool isDrawingMode() {
 }
 
 void setDrawingMode(bool enabled, bool saveToPrefs) {
-    if (enabled && animatedModeEnabled) {
-        animatedModeEnabled = false;
-        AudioProcessor::setAnimatedMode(false);
-        if (saveToPrefs) {
-            SettingsManager::saveAnimatedMode(false);
-        }
-    }
     if (drawingModeEnabled != enabled) {
         drawingModeEnabled = enabled;
         FastLED.clear();
@@ -281,18 +274,10 @@ bool isAnimatedMode() {
 }
 
 void setAnimatedMode(bool enabled, bool saveToPrefs) {
-    if (enabled && drawingModeEnabled) {
-        drawingModeEnabled = false;
-        FastLED.clear();
-        Serial.println("[LED] Drawing mode: OFF");
-        if (saveToPrefs) {
-            SettingsManager::saveDrawingMode(false);
-        }
-    }
     if (animatedModeEnabled != enabled) {
         animatedModeEnabled = enabled;
         AudioProcessor::setAnimatedMode(enabled);
-        Serial.printf("[LED] Animated mode: %s\n", enabled ? "ON" : "OFF");
+        Serial.printf("[LED] Animated mode (Mute Mic): %s\n", enabled ? "ON" : "OFF");
         if (saveToPrefs) {
             SettingsManager::saveAnimatedMode(enabled);
         }

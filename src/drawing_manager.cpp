@@ -81,6 +81,15 @@ bool isSlotSaved(uint8_t slot) {
     return slotSaved[slot];
 }
 
+bool isSlotNonEmpty(uint8_t slot) {
+    if (slot >= NUM_DRAWING_SLOTS) return false;
+    const uint8_t* data = (slot == activeSlot) ? liveCanvas : savedSlots[slot];
+    for (size_t i = 0; i < DRAWING_BYTES; i++) {
+        if (data[i] != 0) return true;
+    }
+    return false;
+}
+
 const uint8_t* getSlotData(uint8_t slot) {
     if (slot >= NUM_DRAWING_SLOTS) return liveCanvas;
     return savedSlots[slot];

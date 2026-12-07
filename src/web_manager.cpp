@@ -177,7 +177,14 @@ void init() {
             modeHues.add(LEDManager::getModeHue(m));
         }
 
-        static char outBuf[1024];
+        JsonArray drawingSlots = doc.createNestedArray("drawingSlots");
+        for (uint8_t s = 0; s < NUM_DRAWING_SLOTS; s++) {
+            if (DrawingManager::isSlotNonEmpty(s)) {
+                drawingSlots.add(s);
+            }
+        }
+
+        static char outBuf[1280];
         size_t len = serializeJson(doc, outBuf, sizeof(outBuf));
         server.send_P(200, "application/json", outBuf, len);
     });

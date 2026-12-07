@@ -118,6 +118,9 @@
             ::view-transition-new(*) {
                 animation: none !important;
             }
+            .sticky-header {
+                transition: none !important;
+            }
         }
 
         /* --- Shared Simple Header --- */
@@ -137,6 +140,14 @@
             padding: 14px 20px;
             box-shadow: var(--card-shadow);
             gap: 12px 14px;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+            will-change: transform;
+        }
+
+        .sticky-header.header-hidden {
+            transform: translateY(calc(-100% - 24px));
+            opacity: 0;
+            pointer-events: none;
         }
 
         .header-left {
@@ -1173,38 +1184,43 @@
             background: #060911;
             border: 1px solid rgba(255, 255, 255, 0.09);
             border-radius: 16px;
-            padding: 14px;
+            padding: 12px;
             box-shadow: inset 0 4px 24px rgba(0, 0, 0, 0.85), 0 8px 24px rgba(0, 0, 0, 0.35);
+            touch-action: none;
         }
 
         .drawing-grid {
             display: grid;
             grid-template-columns: repeat(15, 1fr);
-            gap: 5px;
+            grid-template-rows: repeat(17, 1fr);
+            gap: 1px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            overflow: hidden;
             aspect-ratio: 15 / 17;
+            cursor: crosshair;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
         }
 
         .led-peg {
-            border-radius: 50%;
-            aspect-ratio: 1;
-            background: radial-gradient(circle at 35% 35%, #1b2436 0%, #0b101b 100%);
-            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 0;
+            background: #0a0f1a;
             cursor: crosshair;
-            transition: transform 0.08s ease;
+            transition: background-color 0.05s ease;
         }
 
-        .led-peg:hover {
-            transform: scale(1.12);
-            border-color: rgba(255, 255, 255, 0.25);
+        @media (hover: hover) {
+            .led-peg:hover {
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+            }
         }
 
         .led-peg.lit {
-            background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--peg-color) 42%, var(--peg-color) 100%);
-            border-color: rgba(255, 255, 255, 0.45);
-            box-shadow: 0 0 7px var(--peg-color), 0 0 13px var(--peg-color);
+            background: var(--peg-color);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), inset 0 0 7px rgba(255, 255, 255, 0.3);
         }
 
         .drawing-sidebar {
@@ -1462,7 +1478,7 @@
 </head>
 <body>
     <div class="app-shell">
-        <header class="sticky-header">
+        <header class="sticky-header" id="sticky-header">
             <div class="header-left">
                 <div class="status-badge">
                     <span class="status-dot" id="status-dot"></span>
@@ -1477,14 +1493,14 @@
             </div>
 
             <div class="header-mode-nav">
-                <button type="button" class="mode-step-btn" id="mode-prev-btn" onclick="stepVisualizer(-1)" aria-label="Previous visualizer" title="Previous visualizer">
+                <button type="button" class="mode-step-btn" id="mode-prev-btn" onclick="stepVisualizer(-1)" aria-label="Previous mode" title="Previous mode">
                     <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
                 </button>
                 <button type="button" class="status-item status-item-mode" onclick="openCurrentModePage()" title="Open active mode">
                     <span class="label" id="info-mode-label">Sound Reactive</span>
                     <span id="info-mode" class="val">Starfield</span>
                 </button>
-                <button type="button" class="mode-step-btn" id="mode-next-btn" onclick="stepVisualizer(1)" aria-label="Next visualizer" title="Next visualizer">
+                <button type="button" class="mode-step-btn" id="mode-next-btn" onclick="stepVisualizer(1)" aria-label="Next mode" title="Next mode">
                     <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                 </button>
             </div>
@@ -1588,7 +1604,7 @@
                                 <span class="tile-title">Settings</span>
                                 <svg class="tile-chevron" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                             </div>
-                            <span class="tile-desc">Input level meter, brightness, microphone gain, and auto-cycle controls.</span>
+                            <span class="tile-desc">Input level meter, brightness, mic gain, mute mic, and auto-cycle controls.</span>
                         </div>
                     </button>
                 </div>
@@ -1687,7 +1703,7 @@
                 <div class="control-row" id="input-level-container">
                     <div class="control-label">
                         <span>Input Level</span>
-                        <span class="control-hint" id="input-level-hint" hidden>Ignored in Animated mode</span>
+                        <span class="control-hint" id="input-level-hint" hidden>Mic muted (Animated mode)</span>
                     </div>
                     <div class="level-wrapper">
                         <div class="visualizer-container">
@@ -1711,6 +1727,17 @@
                         <input type="range" id="gain" min="0.2" max="2.0" step="0.1" value="0.7" aria-label="Mic Gain" oninput="onGainInput(this.value)" onchange="onGainChange(this.value)" style="flex: 1;">
                         <span id="gain-val" class="control-value" style="min-width: 48px; text-align: right;">0.7x</span>
                     </div>
+                </div>
+
+                <div class="switch-container" id="mute-mic-container">
+                    <div>
+                        <span class="switch-title">Mute Mic</span>
+                        <span class="switch-subtitle" style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Ignore microphone input and run visualizers in Animated mode</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" role="switch" id="mute-mic" aria-label="Mute Mic" onchange="toggleMuteMic(this.checked)">
+                        <span class="slider"></span>
+                    </label>
                 </div>
 
                 <div class="switch-container" id="autocycle-container">
@@ -1761,29 +1788,27 @@
                 icon: '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>'
             }
         };
-        const MODE_LABELS = {
-            'sound-reactive': 'Sound Reactive',
-            'animated': 'Animated',
-            'drawing': 'Drawing'
-        };
 
         let modesList = [];
         let clockModeIndices = [9, 13];
+        let nonEmptyDrawingSlots = [];
         let activeMode = 12;
-        let activeDisplayMode = 'sound-reactive'; // 'sound-reactive' | 'animated' | 'drawing'
+        let isDrawingActive = false;
+        let isMicMuted = false;
+        let currentPage = 'home';
+        let lastDrawingInteraction = 0;
+        let lastMuteMicInteraction = 0;
+        let drawingInitialized = false;
+        let maxObservedVolume = 100;
+        let volumeDecayRate = 0.995;
 
         function isClockMode(idx) {
             return clockModeIndices.includes(idx);
         }
 
         function isClockActive() {
-            return activeDisplayMode !== 'drawing' && isClockMode(activeMode);
+            return !isDrawingActive && isClockMode(activeMode);
         }
-        let currentPage = 'home';
-        let lastDisplayModeInteraction = 0;
-        let drawingInitialized = false;
-        let maxObservedVolume = 100;
-        let volumeDecayRate = 0.995;
 
         function scaleVolume(raw) {
             if (raw > maxObservedVolume) {
@@ -1802,7 +1827,7 @@
             return PAGES.includes(cleaned) ? cleaned : 'home';
         }
 
-        function updatePageDOM(page) {
+        function updatePageDOM(page, skipDrawingInit = false) {
             currentPage = page;
             PAGES.forEach((p) => {
                 const el = document.getElementById(`page-${p}`);
@@ -1825,8 +1850,9 @@
             }
 
             syncDisplayModeIndicators();
+            showHeaderTemporarily(450);
 
-            if (page === 'drawing' && !drawingInitialized) {
+            if (page === 'drawing' && !drawingInitialized && !skipDrawingInit) {
                 loadDrawingState();
             }
         }
@@ -1842,9 +1868,9 @@
             && typeof CSS.supports === 'function'
             && CSS.supports('selector(:active-view-transition-type(forward))');
 
-        function applyPageTransition(page, direction, shouldFocus, onComplete) {
+        function applyPageTransition(page, direction, shouldFocus, onComplete, skipDrawingInit = false) {
             const runUpdate = () => {
-                updatePageDOM(page);
+                updatePageDOM(page, skipDrawingInit);
                 if (!onComplete) {
                     window.scrollTo({ top: 0, behavior: 'instant' });
                 }
@@ -1879,7 +1905,7 @@
 
         function navigateTo(page, options = {}) {
             if (!PAGES.includes(page)) page = 'home';
-            const { pushHash = true, animate = true, focus = true, onComplete = null } = options;
+            const { pushHash = true, animate = true, focus = true, onComplete = null, skipDrawingInit = false } = options;
             if (page === currentPage && !options.force) {
                 if (onComplete) onComplete();
                 return;
@@ -1891,7 +1917,7 @@
 
             const direction = !animate
                 ? null
-                : (page === 'home' ? 'backward' : 'forward');
+                : (options.direction || (page === 'home' ? 'backward' : 'forward'));
 
             if (pushHash) {
                 const targetHash = page === 'home' ? '#/' : `#/${page}`;
@@ -1902,7 +1928,7 @@
                 }
             }
 
-            applyPageTransition(page, direction, focus, onComplete);
+            applyPageTransition(page, direction, focus, onComplete, skipDrawingInit);
         }
 
         function flashJumpHighlight(el) {
@@ -1912,17 +1938,29 @@
             el.classList.add('jump-highlight');
         }
 
-        function getVisualizerOrder() {
-            const order = [];
+        function getHeaderCycleItems() {
+            const visualizers = [];
+            const clocks = [];
             for (let idx = modesList.length - 1; idx >= 0; idx--) {
-                if (!isClockMode(idx)) order.push(idx);
+                if (isClockMode(idx)) {
+                    clocks.push({ type: 'clock', mode: idx });
+                } else {
+                    visualizers.push({ type: 'visualizer', mode: idx });
+                }
             }
-            return order;
+            const drawings = nonEmptyDrawingSlots.map((slot) => ({ type: 'drawing', slot }));
+            return {
+                items: visualizers.concat(drawings, clocks),
+                numViz: visualizers.length,
+                numDraw: drawings.length
+            };
         }
 
-        function scrollToVisualizerCard(modeIdx) {
+        function scrollToModeCard(modeIdx) {
+            showHeaderTemporarily(700);
+            const container = isClockMode(modeIdx) ? '#clock-modes-container' : '#modes-container';
             requestAnimationFrame(() => {
-                const card = document.querySelector(`#modes-container .mode-card[data-mode="${modeIdx}"]`);
+                const card = document.querySelector(`${container} .mode-card[data-mode="${modeIdx}"]`);
                 if (card) {
                     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     flashJumpHighlight(card);
@@ -1930,43 +1968,100 @@
             });
         }
 
+        function highlightDrawingSlot(slot) {
+            showHeaderTemporarily(700);
+            requestAnimationFrame(() => {
+                const card = document.getElementById(`slot-card-${slot}`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    flashJumpHighlight(card);
+                }
+            });
+        }
+
         function stepVisualizer(delta) {
-            const order = getVisualizerOrder();
-            if (order.length === 0) return;
+            const { items, numViz, numDraw } = getHeaderCycleItems();
+            if (items.length === 0) return;
 
-            let nextIdx;
-            const curPos = (activeDisplayMode !== 'drawing' && !isClockActive())
-                ? order.indexOf(activeMode)
-                : -1;
-
-            if (curPos === -1) {
-                nextIdx = delta >= 0 ? order[0] : order[order.length - 1];
+            let curPos = -1;
+            if (isDrawingActive) {
+                curPos = items.findIndex((it) => it.type === 'drawing' && it.slot === drawActiveSlot);
             } else {
-                const nextPos = (curPos + delta + order.length) % order.length;
-                nextIdx = order[nextPos];
+                curPos = items.findIndex((it) => it.type !== 'drawing' && it.mode === activeMode);
             }
 
-            setMode(nextIdx);
-            if (currentPage === 'visualizers') {
-                scrollToVisualizerCard(nextIdx);
+            let nextPos;
+            if (curPos !== -1) {
+                nextPos = (curPos + delta + items.length) % items.length;
+            } else if (isDrawingActive) {
+                // Currently on an empty drawing slot: step relative to the drawing section
+                if (delta >= 0) {
+                    const afterIdx = items.findIndex((it) => it.type === 'drawing' && it.slot > drawActiveSlot);
+                    nextPos = afterIdx !== -1 ? afterIdx : ((numViz + numDraw) % items.length);
+                } else {
+                    let beforeIdx = -1;
+                    for (let i = items.length - 1; i >= 0; i--) {
+                        if (items[i].type === 'drawing' && items[i].slot < drawActiveSlot) {
+                            beforeIdx = i;
+                            break;
+                        }
+                    }
+                    nextPos = beforeIdx !== -1 ? beforeIdx : (numViz > 0 ? numViz - 1 : items.length - 1);
+                }
+            } else {
+                nextPos = delta >= 0 ? 0 : items.length - 1;
+            }
+
+            const nextItem = items[nextPos];
+            const isOnModePage = (currentPage === 'visualizers' || currentPage === 'drawing' || currentPage === 'clock');
+            const dir = delta < 0 ? 'backward' : 'forward';
+
+            if (nextItem.type === 'drawing') {
+                const targetSlot = nextItem.slot;
+                const needInit = !drawingInitialized;
+                const loadPromise = loadDrawingSlot(targetSlot);
+                if (currentPage === 'drawing') {
+                    highlightDrawingSlot(targetSlot);
+                } else if (isOnModePage) {
+                    navigateTo('drawing', {
+                        focus: false,
+                        direction: dir,
+                        skipDrawingInit: true,
+                        onComplete: () => highlightDrawingSlot(targetSlot)
+                    });
+                    if (needInit) {
+                        loadPromise.then(() => {
+                            if (!drawingInitialized && currentPage === 'drawing') {
+                                loadDrawingState();
+                            }
+                        });
+                    }
+                }
+            } else {
+                const nextMode = nextItem.mode;
+                const targetPage = nextItem.type === 'clock' ? 'clock' : 'visualizers';
+                setMode(nextMode);
+                if (currentPage === targetPage) {
+                    scrollToModeCard(nextMode);
+                } else if (isOnModePage) {
+                    navigateTo(targetPage, {
+                        focus: false,
+                        direction: dir,
+                        onComplete: () => scrollToModeCard(nextMode)
+                    });
+                }
             }
         }
 
         function openCurrentModePage() {
-            const targetPage = (activeDisplayMode === 'drawing')
+            const targetPage = isDrawingActive
                 ? 'drawing'
                 : (isClockActive() ? 'clock' : 'visualizers');
             const scrollToActiveCard = () => {
-                if (targetPage === 'visualizers') {
-                    scrollToVisualizerCard(activeMode);
-                } else if (targetPage === 'clock') {
-                    requestAnimationFrame(() => {
-                        const card = document.querySelector(`#clock-modes-container .mode-card[data-mode="${activeMode}"]`);
-                        if (card) {
-                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            flashJumpHighlight(card);
-                        }
-                    });
+                if (targetPage === 'visualizers' || targetPage === 'clock') {
+                    scrollToModeCard(activeMode);
+                } else if (targetPage === 'drawing') {
+                    highlightDrawingSlot(drawActiveSlot);
                 }
             };
             navigateTo(targetPage, { focus: false, onComplete: scrollToActiveCard });
@@ -1974,6 +2069,7 @@
 
         function openSettingControl(rowId, inputId) {
             const scrollToControl = () => {
+                showHeaderTemporarily(700);
                 const row = document.getElementById(rowId);
                 const input = document.getElementById(inputId);
                 if (row) {
@@ -1988,16 +2084,18 @@
         }
 
         function openModePage(modePage) {
-            lastDisplayModeInteraction = Date.now();
+            lastDrawingInteraction = Date.now();
+            lastModeInteraction = Date.now();
             const isDrawing = (modePage === 'drawing');
+            isDrawingActive = isDrawing;
             if (isDrawing) {
-                activeDisplayMode = 'drawing';
+                document.getElementById('info-mode').innerText = `Drawing ${drawActiveSlot + 1}`;
                 navigateTo('drawing');
-                postSettings({ drawingMode: true, animatedMode: false });
+                postSettings({ drawingMode: true });
                 loadDrawingState();
             } else {
-                if (activeDisplayMode === 'drawing') {
-                    activeDisplayMode = 'sound-reactive';
+                if (modesList[activeMode]) {
+                    document.getElementById('info-mode').innerText = modesList[activeMode];
                 }
                 navigateTo('visualizers');
                 postSettings({ drawingMode: false });
@@ -2017,14 +2115,18 @@
         });
 
         function syncDisplayModeIndicators() {
-            const isDrawing = (activeDisplayMode === 'drawing');
-            const isAnimated = (activeDisplayMode === 'animated');
             const clockOn = isClockActive();
-            const vizOn = !isDrawing && !clockOn;
+            const vizOn = !isDrawingActive && !clockOn;
 
             const modeLabel = document.getElementById('info-mode-label');
             if (modeLabel) {
-                modeLabel.innerText = clockOn ? 'Mode' : (MODE_LABELS[activeDisplayMode] || 'Sound Reactive');
+                if (isDrawingActive) {
+                    modeLabel.innerText = 'Drawing';
+                } else if (clockOn) {
+                    modeLabel.innerText = 'Clock';
+                } else {
+                    modeLabel.innerText = isMicMuted ? 'Animated' : 'Sound Reactive';
+                }
             }
 
             const vizTile = document.getElementById('tile-visualizers');
@@ -2034,19 +2136,24 @@
             if (clockTile) clockTile.classList.toggle('active-mode', clockOn);
 
             const drawTile = document.getElementById('tile-drawing');
-            if (drawTile) drawTile.classList.toggle('active-mode', isDrawing);
+            if (drawTile) drawTile.classList.toggle('active-mode', isDrawingActive);
 
             const pill = document.getElementById('page-mode-pill');
             if (pill) {
                 const showPill = (currentPage === 'visualizers' && vizOn) ||
                                  (currentPage === 'clock' && clockOn) ||
-                                 (currentPage === 'drawing' && isDrawing);
+                                 (currentPage === 'drawing' && isDrawingActive);
                 pill.hidden = !showPill;
             }
 
             const inputHint = document.getElementById('input-level-hint');
             if (inputHint) {
-                inputHint.hidden = !isAnimated;
+                inputHint.hidden = !isMicMuted;
+            }
+
+            const muteToggle = document.getElementById('mute-mic');
+            if (muteToggle) {
+                muteToggle.checked = isMicMuted;
             }
 
             syncActiveModeCards();
@@ -2120,14 +2227,31 @@
         });
 
         function updateUI(data, requestTime) {
-            if (requestTime > lastDisplayModeInteraction && (data.drawingMode !== undefined || data.animatedMode !== undefined)) {
-                activeDisplayMode = data.drawingMode ? 'drawing' : (data.animatedMode ? 'animated' : 'sound-reactive');
-                syncDisplayModeIndicators();
+            let modeIndicatorsDirty = false;
+            if (Array.isArray(data.drawingSlots) && requestTime > lastDrawingInteraction) {
+                nonEmptyDrawingSlots = data.drawingSlots.map(Number);
             }
-
+            if (requestTime > lastDrawingInteraction && data.drawingMode !== undefined) {
+                isDrawingActive = Boolean(data.drawingMode);
+                if (data.activeSlot !== undefined) {
+                    if (drawingInitialized) {
+                        setActiveSlotUI(data.activeSlot);
+                    } else {
+                        drawActiveSlot = data.activeSlot;
+                    }
+                }
+                modeIndicatorsDirty = true;
+            }
+            if (requestTime > lastMuteMicInteraction && data.animatedMode !== undefined) {
+                isMicMuted = Boolean(data.animatedMode);
+                modeIndicatorsDirty = true;
+            }
             if (requestTime > lastModeInteraction) {
                 activeMode = data.mode;
                 document.getElementById('info-mode').innerText = data.modeName;
+                modeIndicatorsDirty = true;
+            }
+            if (modeIndicatorsDirty) {
                 syncDisplayModeIndicators();
             }
 
@@ -2280,11 +2404,11 @@
             postSettings({ colorMode: idx, fullColor });
         }
 
-        function onModeAnimatedChange(enabled) {
-            lastDisplayModeInteraction = Date.now();
-            activeDisplayMode = enabled ? 'animated' : 'sound-reactive';
+        function toggleMuteMic(muted) {
+            lastMuteMicInteraction = Date.now();
+            isMicMuted = muted;
             syncDisplayModeIndicators();
-            postSettings({ animatedMode: enabled, drawingMode: false });
+            postSettings({ animatedMode: muted });
         }
 
         function onModeHueInput(idx, value) {
@@ -2305,19 +2429,15 @@
         }
 
         function syncActiveModeCards() {
-            const isAnimated = (activeDisplayMode === 'animated');
-            const isNotDrawing = (activeDisplayMode !== 'drawing');
+            const isNotDrawing = !isDrawingActive;
             document.querySelectorAll('#modes-container .mode-card, #clock-modes-container .mode-card').forEach((card) => {
                 const modeIdx = Number(card.dataset.mode);
                 const selected = isNotDrawing && modeIdx === activeMode;
                 card.classList.toggle('active', selected);
-
-                const animToggle = document.getElementById(`mode-anim-${modeIdx}`);
-                if (animToggle) animToggle.checked = isAnimated;
             });
         }
 
-        function createModeCardElement(idx, mode, isClockCard, isAnimated, isNotDrawing, fullColors, hues) {
+        function createModeCardElement(idx, mode, isNotDrawing, fullColors, hues) {
             const card = document.createElement('div');
             const isCardActive = isNotDrawing && idx === activeMode;
             card.className = `mode-card ${isCardActive ? 'active' : ''}`;
@@ -2330,14 +2450,6 @@
             const changeHue = !isFullColor;
             const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
             const cssColor = fastledHueToCss(hue);
-            const animRowHtml = isClockCard ? '' : `
-                        <div class="color-toggle-row">
-                            <label class="color-toggle-label" for="mode-anim-${idx}">Animated</label>
-                            <label class="switch switch-sm">
-                                <input type="checkbox" role="switch" id="mode-anim-${idx}" ${isAnimated ? 'checked' : ''} aria-label="Animated mode for ${mode}" onchange="onModeAnimatedChange(this.checked)">
-                                <span class="slider"></span>
-                            </label>
-                        </div>`;
 
             card.innerHTML = `
                 <div class="mode-header">
@@ -2347,7 +2459,7 @@
                         <div class="mode-desc">${desc}</div>
                     </div>
                 </div>
-                <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">${animRowHtml}
+                <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
                     <div class="color-toggle-row">
                         <label class="color-toggle-label" for="mode-fc-${idx}">Change Hue</label>
                         <label class="switch switch-sm">
@@ -2370,13 +2482,12 @@
             if (vizContainer) vizContainer.innerHTML = '';
             if (clockContainer) clockContainer.innerHTML = '';
 
-            const isAnimated = (activeDisplayMode === 'animated');
-            const isNotDrawing = (activeDisplayMode !== 'drawing');
+            const isNotDrawing = !isDrawingActive;
 
             for (let idx = modes.length - 1; idx >= 0; idx--) {
                 const mode = modes[idx];
                 const isClockCard = isClockMode(idx);
-                const card = createModeCardElement(idx, mode, isClockCard, isAnimated, isNotDrawing, fullColors, hues);
+                const card = createModeCardElement(idx, mode, isNotDrawing, fullColors, hues);
                 if (isClockCard) {
                     if (clockContainer) clockContainer.appendChild(card);
                 } else if (vizContainer) {
@@ -2407,11 +2518,9 @@
 
         function setMode(idx) {
             lastModeInteraction = Date.now();
-            lastDisplayModeInteraction = Date.now();
+            lastDrawingInteraction = Date.now();
             activeMode = idx;
-            if (activeDisplayMode === 'drawing') {
-                activeDisplayMode = 'sound-reactive';
-            }
+            isDrawingActive = false;
             if (modesList[idx]) {
                 document.getElementById('info-mode').innerText = modesList[idx];
             }
@@ -2425,6 +2534,7 @@
         let drawColorRgb = fastledHueToRgb(128);
         let drawActiveSlot = 0;
         let isPainting = false;
+        let lastPaintCell = null;
         let strokeErasing = false;
         const pendingPixels = new Map();
         let pixelFlushTimer = null;
@@ -2434,6 +2544,39 @@
         let isAutoSaving = false;
         let autoSavePromise = null;
         let drawEditGeneration = 0;
+
+        function getGridCellFromPoint(grid, clientX, clientY) {
+            const rect = grid.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return null;
+            if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+                return null;
+            }
+            const col = Math.min(MATRIX_W - 1, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * MATRIX_W)));
+            const row = Math.min(MATRIX_H - 1, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * MATRIX_H)));
+            return { col, row, idx: row * MATRIX_W + col };
+        }
+
+        function applyStrokeLine(x0, y0, x1, y1) {
+            let dx = Math.abs(x1 - x0);
+            let dy = Math.abs(y1 - y0);
+            const sx = x0 < x1 ? 1 : -1;
+            const sy = y0 < y1 ? 1 : -1;
+            let err = dx - dy;
+
+            while (true) {
+                applyStrokeToPixel(y0 * MATRIX_W + x0);
+                if (x0 === x1 && y0 === y1) break;
+                const e2 = 2 * err;
+                if (e2 > -dy) {
+                    err -= dy;
+                    x0 += sx;
+                }
+                if (e2 < dx) {
+                    err += dx;
+                    y0 += sy;
+                }
+            }
+        }
 
         function buildDrawingUI() {
             const grid = document.getElementById('drawing-grid');
@@ -2447,15 +2590,16 @@
             }
 
             grid.addEventListener('pointerdown', (e) => {
-                const peg = e.target.closest('.led-peg');
-                if (!peg) return;
+                const cell = getGridCellFromPoint(grid, e.clientX, e.clientY);
+                if (!cell) return;
                 e.preventDefault();
                 grid.setPointerCapture(e.pointerId);
                 isPainting = true;
-                lastDisplayModeInteraction = Date.now();
-                activeDisplayMode = 'drawing';
+                lastPaintCell = cell;
+                lastDrawingInteraction = Date.now();
+                isDrawingActive = true;
                 syncDisplayModeIndicators();
-                const idx = parseInt(peg.dataset.idx, 10);
+                const idx = cell.idx;
                 if (drawTool === 'erase') {
                     strokeErasing = true;
                 } else {
@@ -2472,21 +2616,30 @@
 
             grid.addEventListener('pointermove', (e) => {
                 if (!isPainting) return;
-                const el = document.elementFromPoint(e.clientX, e.clientY);
-                const peg = el ? el.closest('.led-peg') : null;
-                if (!peg) return;
-                applyStrokeToPixel(parseInt(peg.dataset.idx, 10));
+                const cell = getGridCellFromPoint(grid, e.clientX, e.clientY);
+                if (!cell) {
+                    lastPaintCell = null;
+                    return;
+                }
+                if (lastPaintCell) {
+                    applyStrokeLine(lastPaintCell.col, lastPaintCell.row, cell.col, cell.row);
+                } else {
+                    applyStrokeToPixel(cell.idx);
+                }
+                lastPaintCell = cell;
             });
 
             const finishStroke = () => {
                 if (!isPainting) return;
                 isPainting = false;
+                lastPaintCell = null;
                 flushPendingPixels().then(() => {
                     if (drawingDirty) scheduleAutoSave(500);
                 });
             };
             grid.addEventListener('pointerup', finishStroke);
             grid.addEventListener('pointercancel', finishStroke);
+            grid.addEventListener('lostpointercapture', finishStroke);
 
             const slotsGrid = document.getElementById('slots-grid');
             slotsGrid.innerHTML = '';
@@ -2533,6 +2686,7 @@
             livePixels[base + 2] = b;
             updatePegVisual(idx);
             renderThumbFromLive(drawActiveSlot);
+            syncLocalSlotNonEmpty(drawActiveSlot);
             drawingDirty = true;
             drawEditGeneration++;
             if (autoSaveTimer) {
@@ -2787,6 +2941,23 @@
             if (lbl) lbl.innerText = `Slot ${slot + 1}`;
         }
 
+        function syncLocalSlotNonEmpty(slot) {
+            let hasLit = false;
+            for (let i = 0; i < livePixels.length; i++) {
+                if (livePixels[i] !== 0) {
+                    hasLit = true;
+                    break;
+                }
+            }
+            const idx = nonEmptyDrawingSlots.indexOf(slot);
+            if (hasLit && idx === -1) {
+                nonEmptyDrawingSlots.push(slot);
+                nonEmptyDrawingSlots.sort((a, b) => a - b);
+            } else if (!hasLit && idx !== -1) {
+                nonEmptyDrawingSlots.splice(idx, 1);
+            }
+        }
+
         async function loadDrawingState() {
             buildDrawingUI();
             inFlightCommands++;
@@ -2798,7 +2969,13 @@
                 setActiveSlotUI(data.activeSlot || 0);
                 if (data.canvas !== undefined) applyHexToLiveCanvas(data.canvas);
                 if (data.slots) {
-                    data.slots.forEach((hex, s) => renderThumbFromHex(s, hex));
+                    const filled = [];
+                    data.slots.forEach((hex, s) => {
+                        renderThumbFromHex(s, hex);
+                        if (hex && hex.length >= 8) filled.push(s);
+                    });
+                    nonEmptyDrawingSlots = filled;
+                    syncLocalSlotNonEmpty(drawActiveSlot);
                 }
             } catch (err) {
                 console.error('Failed to load drawing state:', err);
@@ -2816,6 +2993,7 @@
             livePixels.fill(0);
             for (let p = 0; p < MATRIX_W * MATRIX_H; p++) updatePegVisual(p);
             renderThumbFromLive(drawActiveSlot);
+            syncLocalSlotNonEmpty(drawActiveSlot);
             drawingDirty = true;
             drawEditGeneration++;
             inFlightCommands++;
@@ -2833,10 +3011,13 @@
             if (drawingDirty || pendingPixels.size > 0) {
                 await autoSaveDrawing(drawActiveSlot);
             }
+            buildDrawingUI();
             setActiveSlotUI(slot);
             drawingDirty = false;
-            lastDisplayModeInteraction = Date.now();
-            activeDisplayMode = 'drawing';
+            lastDrawingInteraction = Date.now();
+            lastModeInteraction = Date.now();
+            isDrawingActive = true;
+            document.getElementById('info-mode').innerText = `Drawing ${slot + 1}`;
             syncDisplayModeIndicators();
             inFlightCommands++;
             try {
@@ -2847,7 +3028,9 @@
                 }, 4000);
                 if (!res.ok) return;
                 const data = await res.json();
-                if (data.canvas !== undefined) applyHexToLiveCanvas(data.canvas);
+                if (data.canvas !== undefined && drawActiveSlot === slot) {
+                    applyHexToLiveCanvas(data.canvas);
+                }
             } catch (err) {
                 console.error('Failed to load slot:', err);
             } finally {
@@ -3099,6 +3282,82 @@
             updatePowerUI(newState);
             lastPowerInteraction = Date.now();
             postSettings({ on: newState });
+        }
+
+        // --- Auto-hide Sticky Header on Scroll ---
+        let lastScrollY = window.scrollY || 0;
+        let scrollDirAccum = 0;
+        let headerScrollTicking = false;
+        let suppressHeaderHideUntil = 0;
+
+        function setHeaderHidden(hidden) {
+            const header = document.getElementById('sticky-header');
+            if (!header) return;
+            header.classList.toggle('header-hidden', hidden);
+        }
+
+        function showHeaderTemporarily(durationMs = 600) {
+            suppressHeaderHideUntil = Math.max(suppressHeaderHideUntil, Date.now() + durationMs);
+            scrollDirAccum = 0;
+            lastScrollY = Math.max(0, window.scrollY || 0);
+            setHeaderHidden(false);
+        }
+
+        function handleHeaderScroll() {
+            headerScrollTicking = false;
+            const header = document.getElementById('sticky-header');
+            if (!header) return;
+
+            const currentY = Math.max(0, window.scrollY || 0);
+            const delta = currentY - lastScrollY;
+            lastScrollY = currentY;
+
+            if (Date.now() < suppressHeaderHideUntil) {
+                setHeaderHidden(false);
+                scrollDirAccum = 0;
+                return;
+            }
+
+            const revealTopThreshold = Math.max(48, header.offsetHeight + 16);
+            if (currentY <= 48) {
+                setHeaderHidden(false);
+                scrollDirAccum = 0;
+                return;
+            }
+
+            // Ignore rubber-band bounce at the very bottom of the document
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            if (maxScroll > 0 && currentY >= maxScroll - 2 && delta < 0) {
+                return;
+            }
+
+            if (delta > 0) {
+                scrollDirAccum = scrollDirAccum > 0 ? scrollDirAccum + delta : delta;
+                if (currentY > revealTopThreshold && scrollDirAccum >= 12) {
+                    setHeaderHidden(true);
+                }
+            } else if (delta < 0) {
+                scrollDirAccum = scrollDirAccum < 0 ? scrollDirAccum + delta : delta;
+                if (scrollDirAccum <= -8) {
+                    setHeaderHidden(false);
+                }
+            }
+        }
+
+        window.addEventListener('scroll', () => {
+            if (!headerScrollTicking) {
+                headerScrollTicking = true;
+                requestAnimationFrame(handleHeaderScroll);
+            }
+        }, { passive: true });
+
+        const stickyHeaderEl = document.getElementById('sticky-header');
+        if (stickyHeaderEl) {
+            stickyHeaderEl.addEventListener('focusin', (e) => {
+                if (e.target && typeof e.target.matches === 'function' && e.target.matches(':focus-visible')) {
+                    setHeaderHidden(false);
+                }
+            });
         }
 
         // --- Init ---

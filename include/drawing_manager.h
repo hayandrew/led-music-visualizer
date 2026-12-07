@@ -24,6 +24,7 @@ namespace DrawingManager {
     // Slot operations (0 .. NUM_DRAWING_SLOTS - 1)
     uint8_t getActiveSlot();
     bool isSlotSaved(uint8_t slot);
+    bool isSlotNonEmpty(uint8_t slot);
     const uint8_t* getSlotData(uint8_t slot);
     bool saveToSlot(uint8_t slot);
     bool loadSlot(uint8_t slot, bool saveActivePref = true);
