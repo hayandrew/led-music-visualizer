@@ -24,5 +24,7 @@ void drawWhiteWaveform();
 void drawSubscribe();
 void drawClock();
 void drawFireplace();
+void drawEyes();
+void drawStarfield();
 
 #endif // VISUALIZERS_H

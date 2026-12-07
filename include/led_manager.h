@@ -15,6 +15,8 @@ enum VisualizerMode {
     MODE_MARIO_RUN,
     MODE_CLOCK,
     MODE_FIREPLACE,
+    MODE_EYES,
+    MODE_STARFIELD,
     // MODE_DIAGNOSTIC_HEART,
     // MODE_NOISE,
     // MODE_FIRE_PORTAL,
