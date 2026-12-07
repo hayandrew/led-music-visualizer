@@ -11,7 +11,7 @@
 #include <time.h>
 
 CRGB leds[NUM_LEDS];
-static VisualizerMode currentMode = MODE_WHITE_WAVEFORM;
+static VisualizerMode currentMode = MODE_STARFIELD;
 static bool autoCycleEnabled = false;
 static bool drawingModeEnabled = false;
 static bool animatedModeEnabled = false;

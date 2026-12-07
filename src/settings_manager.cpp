@@ -10,7 +10,7 @@ namespace SettingsManager {
         Serial.println("[Settings] Loading persisted settings from NVS...");
         preferences.begin("led-viz", false); // read/write mode
 
-        uint8_t mode = preferences.getUChar("mode", (uint8_t)MODE_WHITE_WAVEFORM);
+        uint8_t mode = preferences.getUChar("mode", (uint8_t)MODE_STARFIELD);
         uint8_t brightness = preferences.getUChar("brightness", 51);
         bool autoCycle = preferences.getBool("autocycle", false);
         float gain = preferences.getFloat("gain", 0.7f);

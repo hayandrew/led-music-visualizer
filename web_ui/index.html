@@ -252,9 +252,9 @@
             max-width: 440px;
             display: grid;
             grid-template-columns: 1.6fr 1fr 1fr;
-            gap: 8px 16px;
+            gap: 4px 8px;
             background: rgba(0, 0, 0, 0.22);
-            padding: 10px 16px;
+            padding: 6px 10px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.04);
             min-width: 0;
@@ -265,6 +265,23 @@
             flex-direction: column;
             gap: 2px;
             min-width: 0;
+            background: transparent;
+            border: none;
+            padding: 5px 8px;
+            border-radius: 9px;
+            text-align: left;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+
+        .status-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .status-item:focus-visible {
+            outline: 2px solid var(--accent-secondary);
+            outline-offset: 1px;
         }
 
         .status-item .label {
@@ -283,6 +300,15 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        @keyframes settingPulse {
+            0% { border-color: var(--accent-secondary); box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.4), 0 0 22px rgba(6, 182, 212, 0.3); }
+            100% { border-color: rgba(255, 255, 255, 0.04); box-shadow: none; }
+        }
+
+        .jump-highlight {
+            animation: settingPulse 1.1s ease-out;
         }
 
         body.system-off .page-viewport {
@@ -530,30 +556,28 @@
             min-width: 0;
         }
 
-        .home-btn {
+        .back-btn {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 0.88rem;
-            font-weight: 600;
-            padding: 8px 14px;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            padding: 0;
+            background: transparent;
+            border: none;
+            color: #ffffff;
             border-radius: 11px;
             cursor: pointer;
-            transition: all 0.18s ease;
+            transition: background 0.18s ease, transform 0.18s ease;
             flex-shrink: 0;
         }
 
-        .home-btn:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.2);
-            transform: translateY(-1px);
+        .back-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(-2px);
         }
 
-        .home-btn:focus-visible {
+        .back-btn:focus-visible {
             outline: 2px solid var(--accent-secondary);
             outline-offset: 2px;
         }
@@ -1364,18 +1388,18 @@
             </div>
 
             <div class="header-right">
-                <div class="status-item">
+                <button type="button" class="status-item" onclick="openCurrentModePage()" title="Open active mode">
                     <span class="label" id="info-mode-label">Sound Reactive</span>
-                    <span id="info-mode" class="val">White Waveform</span>
-                </div>
-                <div class="status-item">
+                    <span id="info-mode" class="val">Starfield</span>
+                </button>
+                <button type="button" class="status-item" onclick="openSettingControl('brightness-container', 'brightness')" title="Adjust Brightness">
                     <span class="label">Brightness</span>
                     <span id="info-brightness" class="val">20%</span>
-                </div>
-                <div class="status-item">
+                </button>
+                <button type="button" class="status-item" onclick="openSettingControl('gain-container', 'gain')" title="Adjust Mic Gain">
                     <span class="label">Mic Gain</span>
                     <span id="info-gain" class="val">0.7x</span>
-                </div>
+                </button>
             </div>
         </header>
 
@@ -1383,9 +1407,8 @@
             <!-- Sub-page top navigation bar (hidden on Home) -->
             <div class="page-topbar" id="page-topbar" hidden>
                 <div class="page-topbar-left">
-                    <button type="button" class="home-btn" onclick="navigateTo('home')">
-                        <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
-                        <span>Home</span>
+                    <button type="button" class="back-btn" onclick="navigateTo('home')" aria-label="Back" title="Back">
+                        <svg style="width:26px;height:26px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
                     </button>
                     <div class="page-title-group">
                         <span class="page-title-icon" id="page-title-icon" aria-hidden="true"></span>
@@ -1545,7 +1568,7 @@
                     </div>
                 </div>
 
-                <div class="control-row">
+                <div class="control-row" id="brightness-container">
                     <div class="control-label">Brightness</div>
                     <div style="display: flex; align-items: center; gap: 15px;">
                         <input type="range" id="brightness" min="0" max="255" value="51" aria-label="Brightness" oninput="onBrightnessInput(this.value)" onchange="onBrightnessChange(this.value)" style="flex: 1;">
@@ -1696,15 +1719,25 @@
             && typeof CSS.supports === 'function'
             && CSS.supports('selector(:active-view-transition-type(forward))');
 
-        function applyPageTransition(page, direction, shouldFocus) {
+        function applyPageTransition(page, direction, shouldFocus, onComplete) {
             const runUpdate = () => {
                 updatePageDOM(page);
-                window.scrollTo({ top: 0, behavior: 'instant' });
+                if (!onComplete) {
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+            };
+
+            const finish = () => {
+                if (onComplete) {
+                    onComplete();
+                } else if (shouldFocus) {
+                    focusPageHeading(page);
+                }
             };
 
             if (!document.startViewTransition || !direction) {
                 runUpdate();
-                if (shouldFocus) focusPageHeading(page);
+                finish();
                 return;
             }
 
@@ -1712,8 +1745,10 @@
                 ? document.startViewTransition({ update: runUpdate, types: [direction] })
                 : document.startViewTransition(runUpdate);
 
-            if (shouldFocus && transition && transition.finished) {
-                transition.finished.finally(() => focusPageHeading(page));
+            if (transition && transition.finished) {
+                transition.finished.finally(finish);
+            } else {
+                finish();
             }
         }
 
@@ -1721,8 +1756,11 @@
 
         function navigateTo(page, options = {}) {
             if (!PAGES.includes(page)) page = 'home';
-            const { pushHash = true, animate = true, focus = true } = options;
-            if (page === currentPage && !options.force) return;
+            const { pushHash = true, animate = true, focus = true, onComplete = null } = options;
+            if (page === currentPage && !options.force) {
+                if (onComplete) onComplete();
+                return;
+            }
 
             if (currentPage === 'drawing' && page !== 'drawing' && (drawingDirty || pendingPixels.size > 0)) {
                 autoSaveDrawing(drawActiveSlot);
@@ -1741,7 +1779,44 @@
                 }
             }
 
-            applyPageTransition(page, direction, focus);
+            applyPageTransition(page, direction, focus, onComplete);
+        }
+
+        function flashJumpHighlight(el) {
+            if (!el) return;
+            el.classList.remove('jump-highlight');
+            void el.offsetWidth;
+            el.classList.add('jump-highlight');
+        }
+
+        function openCurrentModePage() {
+            const targetPage = activeDisplayMode || 'sound-reactive';
+            const scrollToActiveCard = () => {
+                if (targetPage === 'sound-reactive' || targetPage === 'animated') {
+                    const containerId = targetPage === 'animated' ? 'modes-container-anim' : 'modes-container-sr';
+                    const card = document.querySelector(`#${containerId} .mode-card[data-mode="${activeMode}"]`);
+                    if (card) {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        flashJumpHighlight(card);
+                    }
+                }
+            };
+            navigateTo(targetPage, { focus: false, onComplete: scrollToActiveCard });
+        }
+
+        function openSettingControl(rowId, inputId) {
+            const scrollToControl = () => {
+                const row = document.getElementById(rowId);
+                const input = document.getElementById(inputId);
+                if (row) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    flashJumpHighlight(row);
+                }
+                if (input) {
+                    input.focus({ preventScroll: true });
+                }
+            };
+            navigateTo('settings', { focus: false, onComplete: scrollToControl });
         }
 
         function openModePage(modePage) {
@@ -2000,6 +2075,7 @@
         const COLOR_PREFIXES = ['sr', 'anim'];
 
         function updateCardColorVisuals(idx, fullColor, hue) {
+            const chooseHue = !fullColor;
             const cssColor = fastledHueToCss(hue);
             COLOR_PREFIXES.forEach((prefix) => {
                 const toggle = document.getElementById(`mode-fc-${prefix}-${idx}`);
@@ -2007,10 +2083,10 @@
                 const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
                 if (!toggle || !row || !slider) return;
 
-                toggle.checked = fullColor;
+                toggle.checked = chooseHue;
                 slider.value = hue;
-                slider.disabled = fullColor;
-                row.classList.toggle('disabled', fullColor);
+                slider.disabled = !chooseHue;
+                row.hidden = !chooseHue;
                 row.style.setProperty('--hue-color', cssColor);
             });
         }
@@ -2025,7 +2101,8 @@
             }
         }
 
-        function onModeFullColorChange(idx, fullColor, prefix) {
+        function onModeChooseHueChange(idx, chooseHue, prefix) {
+            const fullColor = !chooseHue;
             lastColorInteraction[idx] = Date.now();
             const slider = document.getElementById(`mode-hue-${prefix}-${idx}`);
             const hue = slider ? parseInt(slider.value, 10) : 160;
@@ -2059,11 +2136,13 @@
         }
 
         function syncActiveModeCards() {
-            document.querySelectorAll('#modes-container-sr .mode-card').forEach((card, idx) => {
-                card.classList.toggle('active', activeDisplayMode === 'sound-reactive' && idx === activeMode);
+            document.querySelectorAll('#modes-container-sr .mode-card').forEach((card) => {
+                const modeIdx = Number(card.dataset.mode);
+                card.classList.toggle('active', activeDisplayMode === 'sound-reactive' && modeIdx === activeMode);
             });
-            document.querySelectorAll('#modes-container-anim .mode-card').forEach((card, idx) => {
-                card.classList.toggle('active', activeDisplayMode === 'animated' && idx === activeMode);
+            document.querySelectorAll('#modes-container-anim .mode-card').forEach((card) => {
+                const modeIdx = Number(card.dataset.mode);
+                card.classList.toggle('active', activeDisplayMode === 'animated' && modeIdx === activeMode);
             });
         }
 
@@ -2072,15 +2151,18 @@
             if (!container) return;
             container.innerHTML = '';
 
-            modes.forEach((mode, idx) => {
+            for (let idx = modes.length - 1; idx >= 0; idx--) {
+                const mode = modes[idx];
                 const card = document.createElement('div');
                 const isCardActive = (isAnimated ? activeDisplayMode === 'animated' : activeDisplayMode === 'sound-reactive') && idx === activeMode;
                 card.className = `mode-card ${isCardActive ? 'active' : ''}`;
+                card.dataset.mode = String(idx);
                 card.onclick = () => setMode(idx, isAnimated);
 
                 const icon = MODE_ICONS[idx] || MODE_ICONS[0];
                 const desc = descs[idx] || 'Dynamic visual effects.';
                 const isFullColor = (fullColors[idx] !== undefined) ? fullColors[idx] : true;
+                const chooseHue = !isFullColor;
                 const hue = (hues[idx] !== undefined) ? hues[idx] : 160;
                 const cssColor = fastledHueToCss(hue);
 
@@ -2094,20 +2176,20 @@
                     </div>
                     <div class="mode-color-controls" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
                         <div class="color-toggle-row">
-                            <label class="color-toggle-label" for="mode-fc-${prefix}-${idx}">Full Color</label>
+                            <label class="color-toggle-label" for="mode-fc-${prefix}-${idx}">Choose Hue</label>
                             <label class="switch switch-sm">
-                                <input type="checkbox" role="switch" id="mode-fc-${prefix}-${idx}" ${isFullColor ? 'checked' : ''} aria-label="Full color for ${mode}" onchange="onModeFullColorChange(${idx}, this.checked, '${prefix}')">
+                                <input type="checkbox" role="switch" id="mode-fc-${prefix}-${idx}" ${chooseHue ? 'checked' : ''} aria-label="Choose hue for ${mode}" onchange="onModeChooseHueChange(${idx}, this.checked, '${prefix}')">
                                 <span class="slider"></span>
                             </label>
                         </div>
-                        <div class="hue-slider-row ${isFullColor ? 'disabled' : ''}" id="mode-hue-row-${prefix}-${idx}" style="--hue-color: ${cssColor}">
+                        <div class="hue-slider-row" id="mode-hue-row-${prefix}-${idx}" style="--hue-color: ${cssColor}" ${chooseHue ? '' : 'hidden'}>
                             <span class="hue-swatch" aria-hidden="true"></span>
-                            <input type="range" class="hue-slider" id="mode-hue-${prefix}-${idx}" min="0" max="255" value="${hue}" ${isFullColor ? 'disabled' : ''} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
+                            <input type="range" class="hue-slider" id="mode-hue-${prefix}-${idx}" min="0" max="255" value="${hue}" ${chooseHue ? '' : 'disabled'} aria-label="Hue for ${mode}" oninput="onModeHueInput(${idx}, this.value)" onchange="onModeHueChange(${idx}, this.value)">
                         </div>
                     </div>
                 `;
                 container.appendChild(card);
-            });
+            }
         }
 
         function buildModeCards(modes, fullColors = [], hues = []) {
