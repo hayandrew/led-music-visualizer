@@ -14,6 +14,7 @@ enum VisualizerMode {
     MODE_PULSING_TUNNEL,
     MODE_MARIO_RUN,
     MODE_CLOCK,
+    MODE_FIREPLACE,
     // MODE_DIAGNOSTIC_HEART,
     // MODE_NOISE,
     // MODE_FIRE_PORTAL,

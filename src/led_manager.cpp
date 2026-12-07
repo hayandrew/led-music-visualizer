@@ -103,6 +103,9 @@ void update() {
             case MODE_CLOCK:
                 drawClock();
                 break;
+            case MODE_FIREPLACE:
+                drawFireplace();
+                break;
             default:
                 FastLED.clear();
                 break;
@@ -154,6 +157,7 @@ const char* getModeName(VisualizerMode mode) {
         case MODE_PULSING_TUNNEL:     return "Pulsing Tunnel";
         case MODE_MARIO_RUN:          return "Super Mario Run";
         case MODE_CLOCK:              return "Clock";
+        case MODE_FIREPLACE:          return "Fireplace";
         // case MODE_DIAGNOSTIC_HEART:   return "Diagnostic Heart";
         // case MODE_NOISE:              return "Ambient Noise";
         // case MODE_FIRE_PORTAL:        return "Fire Portal";

@@ -23,5 +23,6 @@ void drawAudioParticles();
 void drawWhiteWaveform();
 void drawSubscribe();
 void drawClock();
+void drawFireplace();
 
 #endif // VISUALIZERS_H
